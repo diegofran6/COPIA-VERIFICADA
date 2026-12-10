@@ -1,0 +1,5 @@
+pywebview
+reportlab
+pyobjc-framework-AVFoundation; sys_platform == "darwin"
+pyobjc-framework-CoreMedia; sys_platform == "darwin"
+pyobjc-framework-Quartz; sys_platform == "darwin"

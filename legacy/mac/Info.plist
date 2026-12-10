@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Copia Verificada</string>
+<key>CFBundleDisplayName</key><string>Copia Verificada</string>
+<key>CFBundleIdentifier</key><string>local.diego.copiaverificada</string>
+<key>CFBundleVersion</key><string>2.0</string>
+<key>CFBundleShortVersionString</key><string>2.0</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleExecutable</key><string>CopiaVerificada</string>
+<key>CFBundleIconFile</key><string>icono</string>
+<key>LSUIElement</key><true/>
+<key>LSMinimumSystemVersion</key><string>11.0</string>
+</dict></plist>

@@ -1,0 +1,573 @@
+#!/usr/bin/env python3
+"""Copia Verificada — copia varios orígenes a varios destinos con verificación MD5
+y reporte PDF (resumen, miniaturas de imágenes, 3 frames por video)."""
+
+import csv
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from collections import deque
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+
+BLOQUE = 8 * 1024 * 1024
+IGNORAR = {".DS_Store", "Thumbs.db", "desktop.ini", ".Spotlight-V100", ".Trashes", ".fseventsd",
+           ".TemporaryItems", "System Volume Information", "$RECYCLE.BIN", ".DocumentRevisions-V100"}
+CONFIG = os.path.expanduser("~/Library/Application Support/CopiaVerificada/config.json")
+
+# ------------------------------------------------------------------ estado
+E = {"estado": "listo", "mensaje": "", "archivo": "", "total_archivos": 0, "archivos_hechos": 0,
+     "total_bytes": 0, "trabajo_total": 0, "trabajo_hecho": 0, "copiado": 0, "velocidad": 0, "restante": 0,
+     "duracion": 0, "origenes": [], "destinos": [], "errores": [], "actividad": [], "reportes": [], "pdfs": [],
+     "verificar": True}
+LOCK = threading.Lock()
+CANCELAR = threading.Event()
+ULTIMO_PING = [time.time()]
+ACTIVIDAD = deque(maxlen=40)
+
+
+def set_e(**kw):
+    with LOCK:
+        E.update(kw)
+
+
+def actividad(nombre, estado, ok=None):
+    ACTIVIDAD.appendleft({"n": nombre, "e": estado, "ok": ok})
+    set_e(actividad=list(ACTIVIDAD)[:12])
+
+
+class Cancelado(Exception):
+    pass
+
+
+def legible(n):
+    for u in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024:
+            return f"{n:.1f} {u}".replace(".", ",")
+        n /= 1024
+    return f"{n:.1f} PB".replace(".", ",")
+
+
+# ------------------------------------------------------------------ motor
+def es_oculto(n):
+    return n.startswith(".") or n in IGNORAR
+
+
+def listar(origen):
+    out = []
+    for raiz, carpetas, nombres in os.walk(origen):
+        carpetas[:] = sorted(c for c in carpetas if not es_oculto(c))
+        for n in sorted(nombres):
+            if es_oculto(n) or n.endswith(".copiando"):
+                continue
+            r = os.path.join(raiz, n)
+            if os.path.isfile(r) and not os.path.islink(r):
+                out.append(os.path.relpath(r, origen))
+    return out
+
+
+def hash_archivo(ruta, progreso):
+    h = hashlib.md5()
+    with open(ruta, "rb") as f:
+        while True:
+            if CANCELAR.is_set():
+                raise Cancelado()
+            d = f.read(BLOQUE)
+            if not d:
+                break
+            h.update(d)
+            progreso(len(d))
+    return h.hexdigest()
+
+
+def copiar(src, dsts, progreso):
+    h = hashlib.md5()
+    tmps = [d + ".copiando" for d in dsts]
+    for d in dsts:
+        os.makedirs(os.path.dirname(d), exist_ok=True)
+    salidas = [open(t, "wb") for t in tmps]
+    try:
+        with open(src, "rb") as f:
+            while True:
+                if CANCELAR.is_set():
+                    raise Cancelado()
+                d = f.read(BLOQUE)
+                if not d:
+                    break
+                h.update(d)
+                for s in salidas:
+                    s.write(d)
+                progreso(len(d), copia=True)
+        for s in salidas:
+            s.flush()
+            os.fsync(s.fileno())
+    except BaseException:
+        for s in salidas:
+            s.close()
+        for t in tmps:
+            try:
+                os.remove(t)
+            except OSError:
+                pass
+        raise
+    for s in salidas:
+        s.close()
+    for t, d in zip(tmps, dsts):
+        os.replace(t, d)
+        try:
+            shutil.copystat(src, d)
+        except OSError:
+            pass
+    return h.hexdigest()
+
+
+def nombre_volumen(ruta):
+    r = ruta.rstrip("/")
+    return os.path.basename(r) or r or "/"
+
+
+def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf):
+    try:
+        CANCELAR.clear()
+        ACTIVIDAD.clear()
+        origenes = [os.path.abspath(o.rstrip("/") or "/") for o in origenes]
+        destinos = [os.path.abspath(d.rstrip("/") or "/") for d in destinos]
+        for o in origenes:
+            if not os.path.isdir(o):
+                raise ValueError(f"El origen no existe: {o}")
+            if o == "/":
+                raise ValueError("No se puede usar el disco del sistema completo como origen.")
+            for d in destinos:
+                if os.path.commonpath([o, d]) == o:
+                    raise ValueError(f"El destino no puede estar dentro del origen:\n{d}")
+                if os.path.commonpath([o, d]) == d and o != d:
+                    pass  # origen dentro del destino: permitido
+                if o == d:
+                    raise ValueError(f"Un disco no puede ser origen y destino a la vez:\n{o}")
+
+        # nombres de carpeta únicos por origen
+        nombres, usados = [], {}
+        for o in origenes:
+            n = nombre_volumen(o)
+            usados[n] = usados.get(n, 0) + 1
+            nombres.append(n if usados[n] == 1 else f"{n}_{usados[n]}")
+        if not subcarpeta and len(origenes) > 1:
+            pass  # se mezclan en la raíz del destino
+
+        info_o = [{"nombre": n, "ruta": o, "archivos": 0, "bytes": 0, "hecho": 0, "trabajo": 0, "estado": "escaneando"}
+                  for n, o in zip(nombres, origenes)]
+        info_d = [{"nombre": nombre_volumen(d), "ruta": d} for d in destinos]
+        set_e(estado="escaneando", mensaje="Escaneando orígenes…", errores=[], reportes=[], pdfs=[], archivo="",
+              trabajo_hecho=0, copiado=0, archivos_hechos=0, velocidad=0, restante=0, duracion=0,
+              origenes=info_o, destinos=info_d, actividad=[], verificar=verificar)
+
+        listas = []
+        for i, o in enumerate(origenes):
+            arch = listar(o)
+            tam = {r: os.path.getsize(os.path.join(o, r)) for r in arch}
+            listas.append((arch, tam))
+            info_o[i].update(archivos=len(arch), bytes=sum(tam.values()),
+                             trabajo=sum(tam.values()) * (1 + (len(destinos) if verificar else 0)), estado="espera")
+            set_e(origenes=[dict(x) for x in info_o])
+        tb = sum(x["bytes"] for x in info_o)
+        ta = sum(x["archivos"] for x in info_o)
+        trabajo_total = sum(x["trabajo"] for x in info_o)
+
+        for d, inf in zip(destinos, info_d):
+            os.makedirs(d, exist_ok=True)
+            u = shutil.disk_usage(d)
+            inf.update(libre=u.free, total=u.total)
+            if u.free < tb:
+                raise ValueError(f"No hay espacio en {inf['nombre']}\nLibre: {legible(u.free)} · Necesario: {legible(tb)}")
+
+        inicio = time.time()
+        set_e(estado="copiando", mensaje="", total_archivos=ta, total_bytes=tb, trabajo_total=trabajo_total,
+              destinos=[dict(x) for x in info_d])
+        hechos = [0, 0]  # trabajo, bytes copiados
+        actual = [0]
+
+        def prog(n, copia=False):
+            hechos[0] += n
+            if copia:
+                hechos[1] += n
+            info_o[actual[0]]["hecho"] += n
+            t = time.time() - inicio
+            vel = hechos[0] / t if t > 0 else 0
+            rest = (trabajo_total - hechos[0]) / vel if vel > 0 else 0
+            set_e(trabajo_hecho=hechos[0], copiado=hechos[1], velocidad=vel, restante=rest,
+                  origenes=[dict(x) for x in info_o])
+
+        errores, n_hechos, por_origen = [], 0, []
+        for i, o in enumerate(origenes):
+            actual[0] = i
+            info_o[i]["estado"] = "copiando"
+            arch, tamanos = listas[i]
+            bases = [os.path.join(d, nombres[i]) if subcarpeta else d for d in destinos]
+            resultados = []
+            for rel in arch:
+                src = os.path.join(o, rel)
+                tam = tamanos[rel]
+                dsts = [os.path.join(b, rel) for b in bases]
+                est = [""] * len(destinos)
+                set_e(archivo=f"{nombres[i]}/{rel}", archivos_hechos=n_hechos)
+                actividad(os.path.basename(rel), "copiando")
+                pend = []
+                for j, dst in enumerate(dsts):
+                    if (os.path.exists(dst) and os.path.getsize(dst) == tam
+                            and abs(os.path.getmtime(dst) - os.path.getmtime(src)) < 2):
+                        est[j] = "YA EXISTIA"
+                    else:
+                        pend.append(j)
+                ck = ""
+                try:
+                    if pend:
+                        ck = copiar(src, [dsts[j] for j in pend], prog)
+                        for j in pend:
+                            est[j] = "COPIADO"
+                    else:
+                        prog(tam, copia=True)
+                    if verificar:
+                        if not ck:
+                            ck = hash_archivo(src, lambda n: None)
+                        for j, dst in enumerate(dsts):
+                            if hash_archivo(dst, prog) == ck:
+                                est[j] += " OK"
+                            else:
+                                est[j] = "ERROR DE CHECKSUM"
+                                errores.append(f"{nombres[i]}/{rel} → {info_d[j]['nombre']}: checksum no coincide")
+                except Cancelado:
+                    raise
+                except Exception as ex:  # noqa: BLE001
+                    errores.append(f"{nombres[i]}/{rel}: {ex}")
+                    est = [s if s and "ERROR" not in s else f"ERROR: {ex}" for s in est]
+                bien = not any("ERROR" in s for s in est)
+                ACTIVIDAD.popleft()
+                actividad(os.path.basename(rel),
+                          (f"{len(destinos)}/{len(destinos)} verificado" if verificar else "copiado") if bien else "ERROR",
+                          bien)
+                resultados.append((rel, tam, ck, est))
+                n_hechos += 1
+                set_e(errores=list(errores), archivos_hechos=n_hechos)
+            info_o[i]["estado"] = "ok" if not any(e.startswith(nombres[i] + "/") for e in errores) else "error"
+            info_o[i]["hecho"] = info_o[i]["trabajo"]
+            set_e(origenes=[dict(x) for x in info_o])
+            por_origen.append({"nombre": nombres[i], "ruta": o, "bases": bases, "resultados": resultados,
+                               "archivos": [(r, tamanos[r]) for r in arch]})
+
+        dur = time.time() - inicio
+        sello = datetime.now().strftime("%Y%m%d_%H%M%S")
+        fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
+        set_e(archivo="", mensaje="Escribiendo reportes…", duracion=dur, restante=0)
+
+        # CSV + MD5 por origen en cada destino
+        reportes = []
+        for po in por_origen:
+            for j, b in enumerate(po["bases"]):
+                os.makedirs(b, exist_ok=True)
+                rp = os.path.join(b, f"_reporte_{po['nombre']}_{sello}.csv")
+                with open(rp, "w", newline="", encoding="utf-8") as f:
+                    w = csv.writer(f)
+                    w.writerow(["archivo", "bytes", "md5", "estado"])
+                    for rel, tam, ck, est in po["resultados"]:
+                        w.writerow([rel, tam, ck, est[j]])
+                if verificar:
+                    with open(os.path.join(b, f"_checksums_{po['nombre']}_{sello}.md5"), "w", encoding="utf-8") as f:
+                        for rel, _, ck, _ in po["resultados"]:
+                            f.write(f"{ck}  {rel}\n")
+                reportes.append(rp)
+
+        pdfs = []
+        if hacer_pdf:
+            set_e(estado="reporte", mensaje="Generando reporte PDF…")
+            try:
+                import reporte
+                for d in info_d:
+                    try:
+                        d["libre"] = shutil.disk_usage(d["ruta"]).free
+                    except OSError:
+                        pass
+                datos = {
+                    "fecha": fecha, "verificar": verificar, "errores": errores, "duracion": dur,
+                    "velocidad": tb / dur if dur > 0 else 0, "total_archivos": ta, "total_bytes": tb,
+                    "destinos": info_d,
+                    "origenes": [{"nombre": p["nombre"], "ruta": p["ruta"], "archivos": p["archivos"],
+                                  "resultados": p["resultados"], "base_medios": p["bases"][0]} for p in por_origen],
+                }
+                salidas = [os.path.join(d, f"_Reporte_copia_{sello}.pdf") for d in destinos]
+                pdfs = reporte.generar_pdf(datos, salidas, lambda t: set_e(mensaje=t))
+            except Exception as ex:  # noqa: BLE001
+                errores_pdf = f"No se pudo crear el PDF: {ex}"
+                set_e(mensaje=errores_pdf)
+                actividad("Reporte PDF", "no se pudo crear", False)
+
+        if errores:
+            msg = f"Terminó con {len(errores)} error(es). NO formatees los orígenes."
+        elif verificar:
+            msg = f"Todo verificado: {ta} archivos, {legible(tb)}. Los orígenes se pueden liberar."
+        else:
+            msg = f"Copia completa (sin verificar): {ta} archivos, {legible(tb)}."
+        set_e(estado="terminado", mensaje=msg, reportes=reportes, pdfs=pdfs, trabajo_hecho=trabajo_total,
+              archivos_hechos=ta)
+        notificar("Copia Verificada", msg)
+    except Cancelado:
+        set_e(estado="cancelado", mensaje="Copia cancelada. Si la vuelves a iniciar, retoma donde quedó.", archivo="")
+    except Exception as ex:  # noqa: BLE001
+        set_e(estado="error", mensaje=str(ex), archivo="")
+
+
+# ------------------------------------------------------------------ macOS
+VENTANA = [None]
+
+
+def elegir_carpeta(prompt, varias=False):
+    if VENTANA[0] is not None:
+        try:
+            import webview
+            tipo = getattr(webview, "FOLDER_DIALOG", None)
+            try:
+                tipo = webview.FileDialog.FOLDER
+            except AttributeError:
+                pass
+            r = VENTANA[0].create_file_dialog(tipo, directory="/Volumes", allow_multiple=varias)
+            return [str(x).rstrip("/") + "/" for x in (r or [])]
+        except Exception:  # noqa: BLE001
+            pass
+    if sys.platform != "darwin":
+        return []
+    if varias:
+        script = (f'set l to choose folder with prompt "{prompt}" default location "/Volumes" '
+                  'with multiple selections allowed\n'
+                  'set o to ""\nrepeat with f in l\nset o to o & POSIX path of f & linefeed\nend repeat\nreturn o')
+    else:
+        script = f'POSIX path of (choose folder with prompt "{prompt}" default location "/Volumes")'
+    try:
+        r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=600)
+        return [x for x in r.stdout.splitlines() if x.strip()]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def notificar(titulo, texto):
+    if sys.platform == "darwin":
+        t = texto.replace('"', "'")
+        subprocess.run(["osascript", "-e", f'display notification "{t}" with title "{titulo}" sound name "Glass"'],
+                       capture_output=True)
+
+
+def discos():
+    out = []
+    base = "/Volumes"
+    if os.path.isdir(base):
+        for n in sorted(os.listdir(base)):
+            p = os.path.join(base, n)
+            if n.startswith(".") or os.path.islink(p) or not os.path.isdir(p):
+                continue
+            try:
+                u = shutil.disk_usage(p)
+                out.append({"nombre": n, "ruta": p, "libre": u.free, "total": u.total, "usado": u.total - u.free})
+            except OSError:
+                pass
+    return out
+
+
+def leer_config():
+    try:
+        with open(CONFIG, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def guardar_config(c):
+    try:
+        os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+        actual = leer_config()
+        actual.update(c)
+        with open(CONFIG, "w", encoding="utf-8") as f:
+            json.dump(actual, f)
+    except OSError:
+        pass
+
+
+# ------------------------------------------------------------------ servidor
+def html():
+    with open(os.path.join(AQUI, "ui.html"), encoding="utf-8") as f:
+        return f.read()
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _json(self, obj, code=200):
+        b = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        ULTIMO_PING[0] = time.time()
+        if self.path == "/":
+            b = html().encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+        elif self.path == "/estado":
+            with LOCK:
+                self._json(dict(E))
+        elif self.path == "/discos":
+            self._json(discos())
+        elif self.path == "/config":
+            self._json(leer_config())
+        else:
+            self._json({}, 404)
+
+    def do_POST(self):
+        ULTIMO_PING[0] = time.time()
+        n = int(self.headers.get("Content-Length", 0))
+        data = json.loads(self.rfile.read(n) or b"{}")
+        if self.path == "/elegir":
+            rutas = elegir_carpeta(data.get("prompt", "Elige una carpeta"), data.get("varias", False))
+            self._json({"rutas": rutas})
+        elif self.path == "/info":
+            out = []
+            for r in data.get("rutas", []):
+                try:
+                    u = shutil.disk_usage(r)
+                    out.append({"ruta": r, "nombre": nombre_volumen(r), "libre": u.free, "total": u.total})
+                except OSError:
+                    out.append({"ruta": r, "nombre": nombre_volumen(r), "libre": 0, "total": 0})
+            self._json(out)
+        elif self.path == "/iniciar":
+            if E["estado"] in ("escaneando", "copiando", "reporte"):
+                return self._json({"ok": False, "error": "Ya hay una copia en curso"})
+            os_ = [o.strip() for o in data.get("origenes", []) if o.strip()]
+            ds = [d.strip() for d in data.get("destinos", []) if d.strip()]
+            if not os_ or not ds:
+                return self._json({"ok": False, "error": "Elige al menos un origen y un destino"})
+            set_e(estado="escaneando", mensaje="Preparando…")
+            threading.Thread(target=trabajo, args=(os_, ds, data.get("verificar", True), data.get("subcarpeta", True),
+                                                   data.get("pdf", True)), daemon=True).start()
+            self._json({"ok": True})
+        elif self.path == "/reiniciar":
+            if E["estado"] not in ("escaneando", "copiando", "reporte"):
+                set_e(estado="listo", mensaje="", origenes=[], destinos=[], errores=[], actividad=[], pdfs=[],
+                      reportes=[], trabajo_hecho=0, trabajo_total=0, archivos_hechos=0, total_archivos=0)
+            self._json({"ok": True})
+        elif self.path == "/cancelar":
+            CANCELAR.set()
+            self._json({"ok": True})
+        elif self.path == "/config":
+            guardar_config(data)
+            self._json({"ok": True})
+        elif self.path == "/abrir":
+            p = data.get("ruta", "")
+            if sys.platform == "darwin" and os.path.exists(p):
+                subprocess.run(["open", "-R", p] if data.get("mostrar") else ["open", p])
+            self._json({"ok": True})
+        elif self.path == "/salir":
+            self._json({"ok": True})
+            threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0)), daemon=True).start()
+        else:
+            self._json({}, 404)
+
+
+def vigilante():
+    while True:
+        time.sleep(10)
+        ocupado = E["estado"] in ("escaneando", "copiando", "reporte")
+        if not ocupado and time.time() - ULTIMO_PING[0] > 45:
+            os._exit(0)
+
+
+def main():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    if sys.platform == "darwin":
+        try:
+            subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+        except Exception:  # noqa: BLE001
+            pass
+    print(url, flush=True)
+    if "--sin-navegador" in sys.argv:
+        threading.Thread(target=vigilante, daemon=True).start()
+        srv.serve_forever()
+        return
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if abrir_ventana_nativa(url):
+        os._exit(0)
+    threading.Thread(target=vigilante, daemon=True).start()
+    if not abrir_ventana_chromium(url):
+        webbrowser.open(url)
+    while True:
+        time.sleep(3600)
+
+
+def abrir_ventana_nativa(url):
+    try:
+        import webview
+    except Exception:  # noqa: BLE001
+        return False
+    icono = os.path.join(AQUI, "icono.icns")
+    try:
+        from Foundation import NSBundle
+        info = NSBundle.mainBundle().localizedInfoDictionary() or NSBundle.mainBundle().infoDictionary()
+        info["CFBundleName"] = "Copia Verificada"
+        from AppKit import NSApplication, NSImage
+        img = NSImage.alloc().initWithContentsOfFile_(icono)
+        if img:
+            NSApplication.sharedApplication().setApplicationIconImage_(img)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        tema = leer_config().get("tema", "oscuro")
+        VENTANA[0] = webview.create_window("Copia Verificada", url, width=1240, height=900, min_size=(1000, 760),
+                                           background_color="#F4F6FA" if tema == "claro" else "#0B0F17")
+
+        def al_cerrar():
+            if E["estado"] in ("escaneando", "copiando", "reporte"):
+                return bool(VENTANA[0].create_confirmation_dialog(
+                    "Copia en curso", "Hay una copia en curso. ¿Cerrar y cancelarla?"))
+            return True
+        try:
+            VENTANA[0].events.closing += al_cerrar
+        except Exception:  # noqa: BLE001
+            pass
+        webview.start()
+        CANCELAR.set()
+        return True
+    except Exception:  # noqa: BLE001
+        VENTANA[0] = None
+        return False
+
+
+def abrir_ventana_chromium(url):
+    if sys.platform != "darwin":
+        return False
+    perfil = os.path.expanduser("~/Library/Application Support/CopiaVerificada/navegador")
+    for app in ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium"):
+        for base in ("/Applications", os.path.expanduser("~/Applications")):
+            if os.path.isdir(os.path.join(base, app + ".app")):
+                subprocess.Popen(["open", "-na", os.path.join(base, app + ".app"), "--args",
+                                  f"--app={url}", f"--user-data-dir={perfil}",
+                                  "--window-size=1240,900", "--no-first-run"])
+                return True
+    return False
+
+
+if __name__ == "__main__":
+    main()

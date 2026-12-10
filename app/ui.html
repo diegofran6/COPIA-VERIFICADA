@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Copia Verificada</title>
+<style>
+body[data-tema=oscuro]{--bg:#0B0F17;--side:#0F141E;--card:#141A26;--card2:#1B2230;--line:#243044;--line2:#2E3B52;--track:#1F2838;--tx:#E8EDF5;--tx2:#C3CCDB;--mut:#8E9AB0;--err:#FF7070;--ok:#34D17F;--blue:#60A5FA;--sky:#7DD3FC;--btn:#2563EB;--btnok:#16A34A;--on:#2E3B52}
+body[data-tema=claro]{--bg:#F4F6FA;--side:#FFFFFF;--card:#FFFFFF;--card2:#EDF1F7;--line:#E2E7EF;--line2:#CDD5E1;--track:#E8EDF5;--tx:#111827;--tx2:#374151;--mut:#5B6472;--err:#C4281C;--ok:#15803D;--blue:#2563EB;--sky:#0369A1;--btn:#2563EB;--btnok:#15803D;--on:#FFFFFF}
+body{--main:var(--blue);--src:var(--sky);--btnbg:var(--btn)}
+body.done{--main:var(--ok);--src:var(--ok);--btnbg:var(--btnok)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;transition:background .2s}
+.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace}
+button{font:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+.top{height:64px;flex:none;padding:0 26px;border-bottom:1px solid var(--line);background:var(--side);display:flex;align-items:center;gap:14px}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--card2);display:flex;align-items:center;justify-content:center}
+.top h1{margin:0;font-size:17px;font-weight:650;letter-spacing:-.01em}
+.top .sub{font-size:11px;color:var(--mut)}
+.pill{font-size:12px;font-weight:600;color:var(--main);border:1px solid var(--main);border-radius:999px;padding:6px 12px;white-space:nowrap}
+.pill.idle{color:var(--mut);border-color:var(--line2)}
+.pill.err{color:var(--err);border-color:var(--err)}
+.toggle{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.toggle button{display:flex;align-items:center;gap:6px;background:transparent;color:var(--mut);border:none;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:500}
+.toggle button.on{background:var(--on);color:var(--tx)}
+main{flex:1;min-height:0;padding:20px 26px;display:flex;flex-direction:column;gap:16px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 250px minmax(0,1fr);gap:20px;flex:1.35;min-height:0}
+.col{display:flex;flex-direction:column;gap:10px;min-height:0}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:700;letter-spacing:.12em}
+.lbl .r{font-size:12px;font-weight:400;letter-spacing:0;color:var(--mut)}
+.lista{display:flex;flex-direction:column;gap:9px;overflow-y:auto;min-height:0;flex:1;padding-right:2px}
+.disco{background:var(--card);border:1.5px solid var(--main);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.disco.o{border-color:var(--src)}
+.disco .fila{display:flex;align-items:center;gap:12px}
+.disco .nom{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.disco .inf{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.disco .est{font-size:12px;font-weight:600;color:var(--main);white-space:nowrap}
+.disco.o .est{color:var(--src)}
+.disco .est.mut{color:var(--mut);font-weight:500}
+.disco .est.err{color:var(--err)}
+.x{background:transparent;border:none;color:var(--mut);font-size:15px;padding:4px 6px;border-radius:6px}
+.x:hover{background:var(--card2);color:var(--tx)}
+.bar{height:6px;background:var(--track);border-radius:4px;overflow:hidden}
+.bar>div{height:100%;width:0;background:var(--main);transition:width .4s}
+.disco.o .bar>div{background:var(--src)}
+.libre{border:1px dashed var(--line2);border-radius:14px;padding:11px 14px;display:flex;align-items:center;gap:12px}
+.libre span{flex:1;font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.libre button{background:none;border:none;color:var(--main);font-size:13px;font-weight:600;white-space:nowrap;padding:4px}
+.libre.o button{color:var(--src)}
+.vacio{border:1px dashed var(--line2);border-radius:14px;padding:22px 14px;text-align:center;color:var(--mut);font-size:13px}
+.add{background:var(--card2);color:var(--tx);border:1px solid var(--line2);border-radius:10px;padding:10px;font-size:13px;font-weight:500;flex:none}
+.add:hover:not(:disabled){border-color:var(--main)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.centro{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;min-height:0}
+.flujo{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:650}
+.centro p{margin:0;font-size:12px;color:var(--mut);text-align:center;line-height:1.45}
+.abajo{display:grid;grid-template-columns:440px minmax(0,1fr);gap:20px;flex:1;min-height:0}
+.stats{padding:16px 20px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+.k{font-size:11px;letter-spacing:.08em;color:var(--mut)}
+.v{font-size:20px;font-weight:650;white-space:nowrap;letter-spacing:-.01em}
+.sep{height:1px;background:var(--line)}
+.actual{display:flex;gap:8px;font-size:12px;color:var(--mut);min-width:0}
+.actual span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actual.ok,.actual.err{white-space:normal}.actual.ok span:last-child,.actual.err span:last-child{white-space:normal}.actual.ok{color:var(--ok)}.actual.err{color:var(--err)}
+.act{padding:14px 20px;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.act .lst{display:flex;flex-direction:column;gap:7px;font-size:12px;overflow:hidden}
+.act .it{display:flex;gap:10px;min-width:0}
+.act .it span:nth-child(2){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act .it span:last-child{white-space:nowrap}
+.pie{display:flex;align-items:center;gap:16px;flex:none}
+.pie label{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--tx2)}
+.pie input{accent-color:var(--btn)}
+.esp{flex:1}
+.btn{border:none;border-radius:10px;padding:12px 24px;font-size:14px;font-weight:600;background:var(--btnbg);color:#fff}
+.btn2{background:transparent;border:1px solid var(--line2);color:var(--tx);border-radius:10px;padding:11px 16px;font-size:14px;font-weight:500}
+.btnc{background:transparent;border:1px solid var(--line2);color:var(--err);border-radius:10px;padding:11px 16px;font-size:14px;font-weight:500}
+.oculto{display:none!important}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+</style>
+</head>
+<body data-tema="oscuro">
+<div class="top">
+  <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--main)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="7" height="12" rx="2"/><rect x="14" y="6" width="7" height="12" rx="2"/><path d="M10 12h4"/></svg></div>
+  <div style="flex:1">
+    <h1>Copia Verificada</h1>
+    <div class="sub">Offload con checksum MD5 · varios orígenes, varios destinos · reporte PDF</div>
+  </div>
+  <div class="pill idle" id="pill">Listo</div>
+  <div class="toggle">
+    <button id="tClaro" onclick="tema('claro')" aria-label="Tema claro"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Claro</button>
+    <button id="tOscuro" onclick="tema('oscuro')" aria-label="Tema oscuro"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>Oscuro</button>
+  </div>
+</div>
+
+<main>
+  <section class="cols">
+    <div class="col">
+      <div class="lbl" style="color:var(--src)"><span id="lblO">ORIGEN</span><span class="r" id="totO"></span></div>
+      <div class="lista" id="listaO"></div>
+      <button class="add" id="addO" onclick="agregar('O')">+ Agregar origen (disco o carpeta)…</button>
+    </div>
+    <div class="card centro">
+      <svg width="170" height="170" viewBox="0 0 150 150" role="img" aria-label="Progreso total">
+        <circle cx="75" cy="75" r="62" fill="none" stroke="var(--track)" stroke-width="12"/>
+        <circle id="anillo" cx="75" cy="75" r="62" fill="none" stroke="var(--main)" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 390" transform="rotate(-90 75 75)" style="transition:stroke-dasharray .4s"/>
+        <text id="pct" x="75" y="80" text-anchor="middle" font-size="34" font-weight="700" fill="var(--tx)">—</text>
+        <text x="75" y="100" text-anchor="middle" font-size="10" fill="var(--mut)">TOTAL</text>
+      </svg>
+      <div class="flujo"><span id="cO" style="color:var(--src)">0</span>
+        <svg width="40" height="16" viewBox="0 0 40 16" fill="none" stroke="var(--mut)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h34M30 2l6 6-6 6"/></svg>
+        <span id="cD" style="color:var(--main)">0</span></div>
+      <p id="txtCentro">Elige los discos de origen a la izquierda y los de destino a la derecha</p>
+    </div>
+    <div class="col">
+      <div class="lbl" style="color:var(--main)"><span id="lblD">DESTINO</span><span class="r" id="totD"></span></div>
+      <div class="lista" id="listaD"></div>
+      <button class="add" id="addD" onclick="agregar('D')">+ Agregar destino (disco o carpeta)…</button>
+    </div>
+  </section>
+
+  <section class="abajo">
+    <div class="card stats">
+      <div class="grid2">
+        <div><div class="k">ARCHIVOS</div><div class="v" id="sA">—</div></div>
+        <div><div class="k">COPIADO</div><div class="v" id="sC">—</div></div>
+        <div><div class="k">VELOCIDAD</div><div class="v" id="sV">—</div></div>
+        <div><div class="k" id="sRk">RESTANTE</div><div class="v" id="sR">—</div></div>
+      </div>
+      <div class="sep"></div>
+      <div class="actual mono" id="actual"><span>·</span><span>Sin copia en curso</span></div>
+    </div>
+    <div class="card act">
+      <div class="lbl" style="color:var(--mut)"><span>ACTIVIDAD</span><span class="r" id="nErr"></span></div>
+      <div class="lst mono" id="act"></div>
+    </div>
+  </section>
+
+  <div class="pie">
+    <label><input type="checkbox" id="optV" checked> Verificar checksum MD5</label>
+    <label><input type="checkbox" id="optS" checked> Carpeta con el nombre de cada origen</label>
+    <label><input type="checkbox" id="optP" checked> Reporte PDF</label>
+    <div class="esp"></div>
+    <button class="btn2 oculto" id="bPdf" onclick="abrirPdf()">Abrir reporte PDF</button>
+    <button class="btnc oculto" id="bCan" onclick="cancelar()">Cancelar</button>
+    <button class="btn" id="bMain" onclick="principal()">Iniciar copia</button>
+  </div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let O=[],D=[],DISCOS=[],INFO={},E={estado:'listo'};
+const ACTIVO=['escaneando','copiando','reporte'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=p=>p.replace(/\/+$/,'')||'/';
+const nombre=p=>{const n=norm(p).split('/').pop();return n||p};
+function fmt(n){if(!n&&n!==0)return'—';const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++}return n.toFixed(1).replace('.',',')+' '+u[i]}
+function tiempo(s){s=Math.round(s||0);if(!s)return'—';const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h} h ${m} min`:m?`${m} min ${x} s`:`${x} s`}
+async function api(p,d){const r=await fetch(p,d?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}:{cache:'no-store'});return r.json()}
+
+// ---------- tema
+function tema(t){document.body.dataset.tema=t;$('tClaro').classList.toggle('on',t==='claro');$('tOscuro').classList.toggle('on',t==='oscuro');api('/config',{tema:t})}
+
+// ---------- selección
+function activo(){return ACTIVO.includes(E.estado)}
+function usar(lado,ruta){if(activo())return;ruta=norm(ruta);O=O.filter(x=>x!==ruta);D=D.filter(x=>x!==ruta);(lado==='O'?O:D).push(ruta);infoDe([ruta]);pintar()}
+function quitar(lado,ruta){if(activo())return;if(lado==='O')O=O.filter(x=>x!==ruta);else D=D.filter(x=>x!==ruta);pintar()}
+async function agregar(lado){if(activo())return;const r=await api('/elegir',{prompt:lado==='O'?'Elige uno o varios ORÍGENES (⌘ + clic para varios)':'Elige uno o varios DESTINOS (⌘ + clic para varios)',varias:true});(r.rutas||[]).forEach(p=>usar(lado,p))}
+async function infoDe(rutas){const f=rutas.filter(r=>!DISCOS.some(d=>norm(d.ruta)===r));if(!f.length)return;const r=await api('/info',{rutas:f});r.forEach(x=>INFO[norm(x.ruta)]=x);pintar()}
+function datos(r){return DISCOS.find(d=>norm(d.ruta)===r)||INFO[r]||{nombre:nombre(r),ruta:r}}
+
+// ---------- pintar
+function tarjeta(lado,d,est,estCls,pct,inf,quitable){
+  const ic=lado==='O'?'<path d="M6 3h9l4 4v14H6z"/><path d="M9 3v4M12 3v4M15 3v4"/>':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18"/>';
+  return `<div class="disco ${lado==='O'?'o':''}"><div class="fila">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--tx)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>
+  <div style="flex:1;min-width:0"><div class="nom">${esc(d.nombre)}</div><div class="inf mono">${esc(inf)}</div></div>
+  ${est?`<span class="est ${estCls||''}">${esc(est)}</span>`:''}
+  ${quitable?`<button class="x" title="Quitar" aria-label="Quitar ${esc(d.nombre)}" onclick='quitar("${lado}",${JSON.stringify(d.ruta)})'>✕</button>`:''}
+  </div>${pct===null?'':`<div class="bar"><div style="width:${pct}%"></div></div>`}</div>`}
+
+function pintar(){
+  const run=activo(), fin=E.estado==='terminado', vista=run||fin||E.estado==='cancelado'||(E.estado==='error'&&E.origenes&&E.origenes.length);
+  document.body.classList.toggle('done',fin&&!(E.errores||[]).length);
+  ['addO','addD','optV','optS','optP'].forEach(i=>$(i).disabled=run);
+  let hO='',hD='';
+  const libres=DISCOS.filter(d=>!O.includes(norm(d.ruta))&&!D.includes(norm(d.ruta)));
+  if(vista&&E.origenes&&E.origenes.length){
+    E.origenes.forEach(o=>{const p=o.trabajo?Math.min(100,o.hecho/o.trabajo*100):0;
+      let est,cls='';if(o.estado==='ok'){est='✓ Verificado';if(!E.verificar)est='✓ Copiado'}else if(o.estado==='error'){est='Con errores';cls='err'}else if(o.estado==='copiando'){est=`Copiando ${Math.floor(p)} %`}else if(o.estado==='escaneando'){est='Escaneando…';cls='mut'}else{est='En espera';cls='mut'}
+      if(E.estado==='cancelado'&&o.estado!=='ok'){est='Cancelado';cls='mut'}
+      hO+=tarjeta('O',{nombre:o.nombre,ruta:o.ruta},est,cls,o.estado==='ok'?100:p,`${o.archivos} archivos · ${fmt(o.bytes)}`,false)});
+    const tp=E.trabajo_total?Math.min(100,E.trabajo_hecho/E.trabajo_total*100):0;
+    (E.destinos||[]).forEach(d=>{let est=fin?(E.errores.length?'Con errores':`✓ ${E.total_archivos}/${E.total_archivos}`):`${Math.floor(tp)} %`;
+      hD+=tarjeta('D',d,est,fin&&E.errores.length?'err':'',fin?100:tp,d.libre!==undefined?`${fmt(d.libre)} libres de ${fmt(d.total)}`:d.ruta,false)});
+  }else{
+    O.forEach(r=>{const d=datos(r);hO+=tarjeta('O',{...d,ruta:r},'','',null,d.total?(d.usado!==undefined?`${fmt(d.usado)} usados · ${r}`:r):r,true)});
+    D.forEach(r=>{const d=datos(r);hD+=tarjeta('D',{...d,ruta:r},'','',null,d.total?`${fmt(d.libre)} libres de ${fmt(d.total)}`:r,true)});
+    if(!O.length)hO+=`<div class="vacio">Elige uno o varios discos de origen<br>(tarjetas, SSD de cámara…)</div>`;
+    if(!D.length)hD+=`<div class="vacio">Elige uno o varios discos de destino<br>(RAID, backups…)</div>`;
+    libres.forEach(d=>{hO+=`<div class="libre o"><span>${esc(d.nombre)} · ${fmt(d.usado)} usados</span><button onclick='usar("O",${JSON.stringify(d.ruta)})'>+ Usar como origen</button></div>`;
+      hD+=`<div class="libre"><span>${esc(d.nombre)} · ${fmt(d.libre)} libres</span><button onclick='usar("D",${JSON.stringify(d.ruta)})'>+ Usar como destino</button></div>`});
+  }
+  $('listaO').innerHTML=hO;$('listaD').innerHTML=hD;
+  const nO=vista&&E.origenes&&E.origenes.length?E.origenes.length:O.length, nD=vista&&E.destinos&&E.destinos.length?E.destinos.length:D.length;
+  $('lblO').textContent=nO?`ORIGEN · ${nO} ${nO>1?'DISCOS':'DISCO'}`:'ORIGEN';
+  $('lblD').textContent=nD?`DESTINO · ${nD} ${nD>1?'DISCOS':'DISCO'}`:'DESTINO';
+  $('cO').textContent=nO;$('cD').textContent=nD;
+  $('totO').textContent=vista&&E.total_bytes?`${fmt(E.total_bytes)} en total`:'';
+  const subc=$('optS').checked;
+  const nombres=(vista&&E.origenes&&E.origenes.length?E.origenes.map(o=>o.nombre):O.map(r=>datos(r).nombre||nombre(r)));
+  $('totD').textContent=subc&&nombres.length?('carpetas '+nombres.slice(0,3).map(n=>'/'+n).join(', ')+(nombres.length>3?'…':'')):'';
+  // centro
+  const tp=E.trabajo_total?Math.min(100,E.trabajo_hecho/E.trabajo_total*100):0;
+  const pctV=fin?100:(run||E.estado==='cancelado')?tp:0;
+  $('anillo').setAttribute('stroke-dasharray',`${(pctV/100*389.6).toFixed(1)} 390`);$('anillo').style.opacity=pctV>0?1:0;
+  $('pct').textContent=(run||fin||E.estado==='cancelado')?Math.floor(pctV)+'%':'—';
+  $('txtCentro').textContent=fin?(E.errores.length?'Terminó con errores: revisa la actividad':'Todo copiado y verificado'):run?`Cada origen se lee una vez y se escribe en ${nD>1?'los '+nD+' destinos a la vez':'el destino'}`:(O.length&&D.length?`Listo para copiar ${nO} ${nO>1?'orígenes':'origen'} a ${nD} ${nD>1?'destinos':'destino'}`:'Elige los discos de origen a la izquierda y los de destino a la derecha');
+  // pill
+  const pill=$('pill');pill.className='pill';
+  if(E.estado==='escaneando')pill.textContent='● Escaneando';else if(E.estado==='copiando')pill.textContent=E.verificar?'● Copiando y verificando':'● Copiando';
+  else if(E.estado==='reporte')pill.textContent='● Generando reporte PDF';
+  else if(fin&&!E.errores.length)pill.textContent=E.verificar?'✓ Todo verificado':'✓ Copia completa';
+  else if(fin||E.estado==='error'){pill.textContent=E.estado==='error'?'Error':'Terminó con errores';pill.classList.add('err')}
+  else if(E.estado==='cancelado'){pill.textContent='Cancelado';pill.classList.add('idle')}
+  else{pill.textContent='Listo';pill.classList.add('idle')}
+  // stats
+  const hay=run||fin||E.estado==='cancelado';
+  $('sA').textContent=hay&&E.total_archivos?`${E.archivos_hechos} / ${E.total_archivos}`:'—';
+  $('sC').textContent=hay&&E.total_bytes?(fin?fmt(E.total_bytes):`${fmt(E.copiado)} / ${fmt(E.total_bytes)}`):'—';
+  $('sV').textContent=hay&&E.velocidad?fmt(E.velocidad)+'/s':'—';
+  $('sRk').textContent=fin?'DURACIÓN':'RESTANTE';
+  $('sR').textContent=fin?tiempo(E.duracion):run&&E.estado==='copiando'?tiempo(E.restante):'—';
+  const a=$('actual');a.className='actual mono';
+  if(E.estado==='error'){a.classList.add('err');a.innerHTML=`<span>!</span><span>${esc(E.mensaje)}</span>`}
+  else if(fin){a.classList.add(E.errores.length?'err':'ok');a.innerHTML=`<span>${E.errores.length?'!':'✓'}</span><span>${esc(E.mensaje)}${E.pdfs&&E.pdfs.length?' · Reporte PDF guardado en cada destino':''}</span>`}
+  else if(E.estado==='reporte')a.innerHTML=`<span style="color:var(--main)">▶</span><span>${esc(E.mensaje)}</span>`;
+  else if(run&&E.archivo)a.innerHTML=`<span style="color:var(--main)">▶</span><span>${esc(E.archivo)}</span>`;
+  else if(E.mensaje)a.innerHTML=`<span>·</span><span>${esc(E.mensaje)}</span>`;
+  else a.innerHTML='<span>·</span><span>Sin copia en curso</span>';
+  // actividad
+  const errs=(E.errores||[]).length;
+  $('nErr').innerHTML=hay?`<span style="color:${errs?'var(--err)':'var(--ok)'}">${errs} ${errs===1?'error':'errores'}</span>`:'';
+  let ha='';(E.errores||[]).slice(0,3).forEach(e=>ha+=`<div class="it" style="color:var(--err)"><span>!</span><span>${esc(e)}</span><span></span></div>`);
+  (E.actividad||[]).slice(0,10).forEach(x=>{const c=x.ok===true?'var(--ok)':x.ok===false?'var(--err)':'var(--main)';
+    ha+=`<div class="it"><span style="color:${c}">${x.ok===true?'✓':x.ok===false?'!':'▶'}</span><span>${esc(x.n)}</span><span style="color:${x.ok===null||x.ok===undefined?'var(--mut)':c}">${esc(x.e)}</span></div>`});
+  $('act').innerHTML=ha||'<div style="color:var(--mut)">Aquí verás cada archivo copiado y verificado.</div>';
+  // botones
+  const b=$('bMain');
+  if(run){b.textContent=E.estado==='reporte'?'Generando PDF…':E.estado==='escaneando'?'Escaneando…':'Copiando…';b.disabled=true}
+  else if(fin||E.estado==='cancelado'||E.estado==='error'){b.textContent=fin?'Nueva copia':'Reintentar';b.disabled=false}
+  else{b.textContent='Iniciar copia';b.disabled=!(O.length&&D.length)}
+  $('bCan').classList.toggle('oculto',!run||E.estado==='reporte');
+  $('bPdf').classList.toggle('oculto',!(fin&&E.pdfs&&E.pdfs.length));
+}
+
+// ---------- acciones
+async function principal(){
+  if(E.estado==='terminado'){await api('/reiniciar',{});E={estado:'listo'};O=[];pintar();return}
+  if(['cancelado','error'].includes(E.estado)){await api('/reiniciar',{});E={estado:'listo'}}
+  const r=await api('/iniciar',{origenes:O,destinos:D,verificar:$('optV').checked,subcarpeta:$('optS').checked,pdf:$('optP').checked});
+  if(!r.ok){E={estado:'error',mensaje:r.error,errores:[]};pintar()}else tick()}
+async function cancelar(){if(confirm('¿Cancelar la copia? Los archivos ya copiados se conservan y puedes retomarla después.'))await api('/cancelar',{})}
+function abrirPdf(){if(E.pdfs&&E.pdfs[0])api('/abrir',{ruta:E.pdfs[0]})}
+async function tick(){try{const e=await api('/estado');if(!(e.estado==='listo'&&E.estado==='error'))E=e;
+  if(e.estado!=='listo'&&e.origenes&&e.origenes.length&&!O.length){O=e.origenes.map(o=>norm(o.ruta));D=(e.destinos||[]).map(d=>norm(d.ruta))}pintar()}catch(_){}}
+async function cargarDiscos(){if(activo())return;try{DISCOS=await api('/discos');pintar()}catch(_){}}
+['optS'].forEach(i=>$(i).onchange=pintar);
+
+(async()=>{try{const c=await api('/config');tema(c.tema||'oscuro')}catch(_){tema('oscuro')}
+  await cargarDiscos();await tick();setInterval(tick,600);setInterval(cargarDiscos,4000)})();
+</script>
+</body>
+</html>
