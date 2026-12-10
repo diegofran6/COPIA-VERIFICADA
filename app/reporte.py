@@ -8,6 +8,9 @@ import sys
 import tempfile
 from collections import OrderedDict
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import app_info  # noqa: E402
+
 VIDEO = {".mov", ".mp4", ".m4v", ".mxf", ".avi", ".mts", ".m2ts", ".mkv", ".webm", ".mpg",
          ".mpeg", ".3gp", ".r3d", ".braw", ".ari", ".crm", ".insv", ".lrv"}
 IMAGEN = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".heic", ".heif", ".webp", ".gif", ".bmp",
@@ -65,10 +68,7 @@ def clasificar(archivos):
 
 # ------------------------------------------------------------------ miniaturas
 def _ejecutable(nombre):
-    for c in (f"/opt/homebrew/bin/{nombre}", f"/usr/local/bin/{nombre}", shutil.which(nombre) or ""):
-        if c and os.path.isfile(c) and os.access(c, os.X_OK):
-            return c
-    return None
+    return app_info.ejecutable(nombre)
 
 
 def miniatura_imagen(ruta, salida, lado=520):
@@ -254,14 +254,14 @@ def generar_pdf(datos, salidas, progreso=lambda txt: None):
     ruta_pdf = os.path.join(tmp, "reporte.pdf")
     c = canvas.Canvas(ruta_pdf, pagesize=A4)
     c.setTitle(f"Reporte de copia {datos['fecha']}")
-    c.setAuthor("Copia Verificada")
+    c.setAuthor(app_info.NOMBRE)
     pagina = [1]
     y = [H - M]
 
     def pie():
         c.setFont("Helvetica", 8)
         c.setFillColor(MUT)
-        c.drawString(M, 22, f"Copia Verificada · {datos['fecha']}")
+        c.drawString(M, 22, f"{app_info.NOMBRE} · {datos['fecha']}")
         c.drawRightString(W - M, 22, f"Página {pagina[0]}")
 
     def nueva_pagina():
@@ -325,7 +325,7 @@ def generar_pdf(datos, salidas, progreso=lambda txt: None):
     c.drawString(M, H - 52, "Reporte de copia")
     c.setFont("Helvetica", 10)
     c.setFillColor(HexColor("#C3CCDB"))
-    c.drawString(M, H - 72, f"{datos['fecha']} · Copia Verificada")
+    c.drawString(M, H - 72, f"{datos['fecha']} · {app_info.NOMBRE}")
     estado = "TODO VERIFICADO" if ok and datos["verificar"] else ("COPIA SIN VERIFICAR" if ok else f"{len(datos['errores'])} ERROR(ES)")
     col = VERDE if ok and datos["verificar"] else (AZUL if ok else ROJO)
     c.setFont("Helvetica-Bold", 10)

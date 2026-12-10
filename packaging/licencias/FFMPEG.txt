@@ -1,0 +1,8 @@
+Esta app incluye FFmpeg (https://ffmpeg.org), compilado como LGPL v2.1 o posterior,
+sin componentes GPL ni no libres. FFmpeg es una marca de Fabrice Bellard.
+
+El código fuente de FFmpeg usado está disponible en https://ffmpeg.org/download.html
+(Mac: versión indicada en el flujo de compilación del repositorio;
+ Windows: compilación LGPL de https://github.com/BtbN/FFmpeg-Builds).
+
+Licencia LGPL v2.1: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html

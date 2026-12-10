@@ -16,13 +16,15 @@ from collections import deque
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-AQUI = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, AQUI)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import app_info  # noqa: E402
+
+AQUI = app_info.RECURSOS
 
 BLOQUE = 8 * 1024 * 1024
 IGNORAR = {".DS_Store", "Thumbs.db", "desktop.ini", ".Spotlight-V100", ".Trashes", ".fseventsd",
            ".TemporaryItems", "System Volume Information", "$RECYCLE.BIN", ".DocumentRevisions-V100"}
-CONFIG = os.path.expanduser("~/Library/Application Support/CopiaVerificada/config.json")
+CONFIG = app_info.CONFIG
 
 # ------------------------------------------------------------------ estado
 E = {"estado": "listo", "mensaje": "", "archivo": "", "total_archivos": 0, "archivos_hechos": 0,
@@ -131,7 +133,7 @@ def copiar(src, dsts, progreso):
 
 
 def nombre_volumen(ruta):
-    r = ruta.rstrip("/")
+    r = ruta.rstrip("/\\")
     return os.path.basename(r) or r or "/"
 
 
@@ -317,7 +319,7 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf):
             msg = f"Copia completa (sin verificar): {ta} archivos, {legible(tb)}."
         set_e(estado="terminado", mensaje=msg, reportes=reportes, pdfs=pdfs, trabajo_hecho=trabajo_total,
               archivos_hechos=ta)
-        notificar("Copia Verificada", msg)
+        notificar(app_info.NOMBRE, msg)
     except Cancelado:
         set_e(estado="cancelado", mensaje="Copia cancelada. Si la vuelves a iniciar, retoma donde quedó.", archivo="")
     except Exception as ex:  # noqa: BLE001
@@ -337,7 +339,9 @@ def elegir_carpeta(prompt, varias=False):
                 tipo = webview.FileDialog.FOLDER
             except AttributeError:
                 pass
-            r = VENTANA[0].create_file_dialog(tipo, directory="/Volumes", allow_multiple=varias)
+            r = VENTANA[0].create_file_dialog(tipo, directory=app_info.carpeta_discos(), allow_multiple=varias)
+            if app_info.ES_WINDOWS:
+                return [str(x).rstrip("\\/") + "\\" for x in (r or [])]
             return [str(x).rstrip("/") + "/" for x in (r or [])]
         except Exception:  # noqa: BLE001
             pass
@@ -363,7 +367,37 @@ def notificar(titulo, texto):
                        capture_output=True)
 
 
+def _discos_windows():
+    import ctypes
+    import string
+    out = []
+    k32 = ctypes.windll.kernel32
+    mascara = k32.GetLogicalDrives()
+    sistema = (os.environ.get("SystemDrive") or "C:").upper()
+    for i, letra in enumerate(string.ascii_uppercase):
+        if not mascara & (1 << i):
+            continue
+        raiz = f"{letra}:\\"
+        if f"{letra}:" == sistema or k32.GetDriveTypeW(raiz) not in (2, 3):  # 2 extraíble, 3 fijo
+            continue
+        nombre = ctypes.create_unicode_buffer(261)
+        k32.GetVolumeInformationW(raiz, nombre, 261, None, None, None, None, 0)
+        try:
+            u = shutil.disk_usage(raiz)
+        except OSError:
+            continue
+        etiqueta = nombre.value or "Disco local"
+        out.append({"nombre": f"{etiqueta} ({letra}:)", "ruta": raiz, "libre": u.free, "total": u.total,
+                    "usado": u.total - u.free})
+    return out
+
+
 def discos():
+    if app_info.ES_WINDOWS:
+        try:
+            return _discos_windows()
+        except Exception:  # noqa: BLE001
+            return []
     out = []
     base = "/Volumes"
     if os.path.isdir(base):
@@ -401,7 +435,7 @@ def guardar_config(c):
 # ------------------------------------------------------------------ servidor
 def html():
     with open(os.path.join(AQUI, "ui.html"), encoding="utf-8") as f:
-        return f.read()
+        return f.read().replace("Copia Verificada", app_info.NOMBRE)
 
 
 class H(BaseHTTPRequestHandler):
@@ -476,8 +510,14 @@ class H(BaseHTTPRequestHandler):
             self._json({"ok": True})
         elif self.path == "/abrir":
             p = data.get("ruta", "")
-            if sys.platform == "darwin" and os.path.exists(p):
-                subprocess.run(["open", "-R", p] if data.get("mostrar") else ["open", p])
+            if os.path.exists(p):
+                if app_info.ES_MAC:
+                    subprocess.run(["open", "-R", p] if data.get("mostrar") else ["open", p])
+                elif app_info.ES_WINDOWS:
+                    if data.get("mostrar"):
+                        subprocess.run(["explorer", "/select,", os.path.normpath(p)])
+                    else:
+                        os.startfile(p)  # noqa: S606
             self._json({"ok": True})
         elif self.path == "/salir":
             self._json({"ok": True})
@@ -502,6 +542,12 @@ def main():
             subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
         except Exception:  # noqa: BLE001
             pass
+    elif app_info.ES_WINDOWS:
+        try:  # evita que Windows se suspenda mientras la app está abierta
+            import ctypes
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+        except Exception:  # noqa: BLE001
+            pass
     print(url, flush=True)
     if "--sin-navegador" in sys.argv:
         threading.Thread(target=vigilante, daemon=True).start()
@@ -522,20 +568,21 @@ def abrir_ventana_nativa(url):
         import webview
     except Exception:  # noqa: BLE001
         return False
-    icono = os.path.join(AQUI, "icono.icns")
-    try:
-        from Foundation import NSBundle
-        info = NSBundle.mainBundle().localizedInfoDictionary() or NSBundle.mainBundle().infoDictionary()
-        info["CFBundleName"] = "Copia Verificada"
-        from AppKit import NSApplication, NSImage
-        img = NSImage.alloc().initWithContentsOfFile_(icono)
-        if img:
-            NSApplication.sharedApplication().setApplicationIconImage_(img)
-    except Exception:  # noqa: BLE001
-        pass
+    icono = app_info.ruta_icono()
+    if app_info.ES_MAC and not app_info.EMPAQUETADA:  # empaquetada, el .app ya trae nombre e ícono
+        try:
+            from Foundation import NSBundle
+            info = NSBundle.mainBundle().localizedInfoDictionary() or NSBundle.mainBundle().infoDictionary()
+            info["CFBundleName"] = app_info.NOMBRE
+            from AppKit import NSApplication, NSImage
+            img = NSImage.alloc().initWithContentsOfFile_(icono) if icono else None
+            if img:
+                NSApplication.sharedApplication().setApplicationIconImage_(img)
+        except Exception:  # noqa: BLE001
+            pass
     try:
         tema = leer_config().get("tema", "oscuro")
-        VENTANA[0] = webview.create_window("Copia Verificada", url, width=1240, height=900, min_size=(1000, 760),
+        VENTANA[0] = webview.create_window(app_info.NOMBRE, url, width=1240, height=900, min_size=(1000, 760),
                                            background_color="#F4F6FA" if tema == "claro" else "#0B0F17")
 
         def al_cerrar():
@@ -558,7 +605,7 @@ def abrir_ventana_nativa(url):
 def abrir_ventana_chromium(url):
     if sys.platform != "darwin":
         return False
-    perfil = os.path.expanduser("~/Library/Application Support/CopiaVerificada/navegador")
+    perfil = os.path.join(app_info.DATOS, "navegador")
     for app in ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium"):
         for base in ("/Applications", os.path.expanduser("~/Applications")):
             if os.path.isdir(os.path.join(base, app + ".app")):

@@ -1,0 +1,166 @@
+name: Compilar instaladores
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  PYTHON_VERSION: "3.12"
+  FFMPEG_VERSION: "7.1.1"
+
+jobs:
+  mac:
+    name: Mac (${{ matrix.etiqueta }})
+    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            python_arch: arm64
+            etiqueta: Apple Silicon
+          - arch: x86_64
+            python_arch: x64
+            etiqueta: Intel
+    env:
+      ARQUITECTURA: ${{ matrix.arch }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Python (${{ matrix.python_arch }})
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          architecture: ${{ matrix.python_arch }}
+
+      - name: Caché de ffmpeg
+        id: cache-ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: build/ffmpeg
+          key: ffmpeg-lgpl-${{ env.FFMPEG_VERSION }}-mac-${{ matrix.arch }}-v1
+
+      - name: Compilar ffmpeg LGPL
+        if: steps.cache-ffmpeg.outputs.cache-hit != 'true'
+        run: |
+          brew install nasm pkg-config
+          curl -fsSL "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" -o ffmpeg.tar.xz
+          tar xf ffmpeg.tar.xz
+          cd "ffmpeg-${FFMPEG_VERSION}"
+          EXTRA=""
+          if [ "$ARQUITECTURA" = "x86_64" ]; then
+            EXTRA="--enable-cross-compile --arch=x86_64 --target-os=darwin"
+          fi
+          ./configure \
+            --cc="clang -arch $ARQUITECTURA" \
+            --extra-cflags="-mmacosx-version-min=11.0" \
+            --extra-ldflags="-mmacosx-version-min=11.0" \
+            --disable-debug --disable-doc --disable-ffplay \
+            --disable-network --disable-autodetect \
+            --enable-static --disable-shared \
+            $EXTRA
+          make -j"$(sysctl -n hw.ncpu)"
+          mkdir -p ../build/ffmpeg
+          cp ffmpeg ffprobe ../build/ffmpeg/
+          cd ..
+          file build/ffmpeg/ffmpeg
+          ./build/ffmpeg/ffmpeg -hide_banner -L | head -5 || true
+
+      - name: Instalar dependencias
+        run: |
+          python -c "import platform; print('Python', platform.machine())"
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Datos de la versión
+        id: info
+        run: python packaging/escribir_version.py | tee -a "$GITHUB_OUTPUT"
+
+      - name: Empaquetar la app
+        run: pyinstaller --noconfirm --clean --distpath dist --workpath build/pyinstaller packaging/copia_verificada.spec
+
+      - name: Revisar la app
+        run: |
+          APP="dist/${{ steps.info.outputs.NOMBRE }}.app"
+          ls "$APP/Contents/MacOS"
+          file "$APP/Contents/MacOS/CopiaVerificada"
+          find "$APP" -name ffmpeg -type f -exec file {} \;
+          codesign --force --deep --sign - "$APP"
+
+      - name: Crear .dmg
+        run: |
+          NOMBRE="${{ steps.info.outputs.NOMBRE }}"
+          DMG="dist/${NOMBRE} ${{ steps.info.outputs.VERSION }} Mac ${{ matrix.etiqueta }}.dmg"
+          mkdir -p dmg
+          cp -R "dist/${NOMBRE}.app" dmg/
+          ln -s /Applications dmg/Aplicaciones
+          hdiutil create -volname "$NOMBRE" -srcfolder dmg -ov -format UDZO "$DMG"
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mac ${{ matrix.etiqueta }}
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          architecture: x64
+
+      - name: Descargar ffmpeg LGPL
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = Invoke-RestMethod -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } `
+            -Uri "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest"
+          $asset = $rel.assets | Where-Object { $_.name -match '^ffmpeg-n7\.1-latest-win64-lgpl-7\.1\.zip$' } | Select-Object -First 1
+          if (-not $asset) {
+            $asset = $rel.assets | Where-Object { $_.name -match 'win64-lgpl-\d' -and $_.name -notmatch 'shared' -and $_.name -like '*.zip' } | Select-Object -First 1
+          }
+          if (-not $asset) { throw "No se encontró ffmpeg LGPL para Windows" }
+          Write-Host "Usando $($asset.name)"
+          Invoke-WebRequest $asset.browser_download_url -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg_zip
+          New-Item -ItemType Directory -Force build\ffmpeg | Out-Null
+          Get-ChildItem ffmpeg_zip -Recurse -Include ffmpeg.exe,ffprobe.exe | Copy-Item -Destination build\ffmpeg
+          Get-ChildItem build\ffmpeg
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Datos de la versión
+        id: info
+        shell: bash
+        run: python packaging/escribir_version.py | tee -a "$GITHUB_OUTPUT"
+
+      - name: Empaquetar la app
+        run: pyinstaller --noconfirm --clean --distpath dist --workpath build/pyinstaller packaging/copia_verificada.spec
+
+      - name: Crear instalador .exe
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+            $env:PATH += ";C:\Program Files (x86)\Inno Setup 6"
+          }
+          iscc /DNombre="${{ steps.info.outputs.NOMBRE }}" /DVersion="${{ steps.info.outputs.VERSION }}" /DEmpresa="${{ steps.info.outputs.EMPRESA }}" packaging\windows\instalador.iss
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows
+          path: dist/*.exe
+          if-no-files-found: error
