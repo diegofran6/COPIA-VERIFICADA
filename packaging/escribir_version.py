@@ -23,7 +23,7 @@ texto = f"""VSVersionInfo(
       StringStruct('FileVersion', {app_info.VERSION!r}),
       StringStruct('ProductName', {app_info.NOMBRE!r}),
       StringStruct('ProductVersion', {app_info.VERSION!r}),
-      StringStruct('OriginalFilename', 'CopiaVerificada.exe')])]),
+      StringStruct('OriginalFilename', {app_info.EJECUTABLE + '.exe'!r})])]),
     VarFileInfo([VarStruct('Translation', [0x040A, 1200])])
   ]
 )
@@ -38,3 +38,4 @@ print(f"NOMBRE={app_info.NOMBRE}")
 print(f"VERSION={app_info.VERSION}")
 print(f"IDENTIFICADOR={app_info.IDENTIFICADOR}")
 print(f"EMPRESA={app_info.EMPRESA}")
+print(f"EJECUTABLE={app_info.EJECUTABLE}")

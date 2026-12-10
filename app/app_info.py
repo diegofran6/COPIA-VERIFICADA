@@ -6,12 +6,16 @@ IDENTIFICADOR y CARPETA_DATOS). El instalador toma estos valores al compilar.
 import os
 import sys
 
-NOMBRE = "Copia Verificada"
-IDENTIFICADOR = "com.pandapost.copiaverificada"
+NOMBRE = "Clonex"
+IDENTIFICADOR = "com.pandapost.clonex"
+# Nombre del ejecutable y del archivo de registro (sin espacios)
+EJECUTABLE = "Clonex"
 VERSION = "2.1.0"
 EMPRESA = "Panda Post"
-# Nombre de la carpeta de datos (sin espacios). La 2.0 usaba "CopiaVerificada".
-CARPETA_DATOS = "CopiaVerificada"
+# Nombre de la carpeta de datos (sin espacios).
+CARPETA_DATOS = "Clonex"
+# Carpeta de la versión 2.0 (Copia Verificada), para traer su configuración.
+CARPETA_DATOS_ANTERIOR = "CopiaVerificada"
 
 ES_MAC = sys.platform == "darwin"
 ES_WINDOWS = sys.platform.startswith("win")
@@ -38,6 +42,7 @@ def _carpeta_datos():
 
 
 DATOS = _carpeta_datos()
+DATOS_ANTERIOR = os.path.join(os.path.dirname(DATOS), CARPETA_DATOS_ANTERIOR)
 CONFIG = os.path.join(DATOS, "config.json")
 
 

@@ -86,7 +86,8 @@ jobs:
         run: |
           APP="dist/${{ steps.info.outputs.NOMBRE }}.app"
           ls "$APP/Contents/MacOS"
-          file "$APP/Contents/MacOS/CopiaVerificada"
+          file "$APP/Contents/MacOS/${{ steps.info.outputs.EJECUTABLE }}"
+          ls "$APP/Contents/Resources/fuentes" || find "$APP" -name "*.woff2"
           find "$APP" -name ffmpeg -type f -exec file {} \;
           codesign --force --deep --sign - "$APP"
 
@@ -156,7 +157,7 @@ jobs:
             choco install innosetup -y --no-progress
             $env:PATH += ";C:\Program Files (x86)\Inno Setup 6"
           }
-          iscc /DNombre="${{ steps.info.outputs.NOMBRE }}" /DVersion="${{ steps.info.outputs.VERSION }}" /DEmpresa="${{ steps.info.outputs.EMPRESA }}" packaging\windows\instalador.iss
+          iscc /DNombre="${{ steps.info.outputs.NOMBRE }}" /DVersion="${{ steps.info.outputs.VERSION }}" /DEmpresa="${{ steps.info.outputs.EMPRESA }}" /DEjecutable="${{ steps.info.outputs.EJECUTABLE }}" packaging\windows\instalador.iss
           Get-ChildItem dist
 
       - uses: actions/upload-artifact@v4

@@ -2,21 +2,27 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Copia Verificada</title>
+<title>{{NOMBRE}}</title>
 <style>
+@font-face{font-family:"LINE Seed JP";src:url(/fuentes/LINESeedJP-Regular.woff2) format("woff2");font-weight:100 599;font-display:block}
+@font-face{font-family:"LINE Seed JP";src:url(/fuentes/LINESeedJP-Bold.woff2) format("woff2");font-weight:600 900;font-display:block}
+@font-face{font-family:"Tsukimi Rounded";src:url(/fuentes/TsukimiRounded-SemiBold.woff2) format("woff2");font-weight:100 649;font-display:block}
+@font-face{font-family:"Tsukimi Rounded";src:url(/fuentes/TsukimiRounded-Bold.woff2) format("woff2");font-weight:650 900;font-display:block}
+@font-face{font-family:"JetBrains Mono";src:url(/fuentes/JetBrainsMono-wght.woff2) format("woff2");font-weight:100 800;font-display:block}
 body[data-tema=oscuro]{--bg:#0B0F17;--side:#0F141E;--card:#141A26;--card2:#1B2230;--line:#243044;--line2:#2E3B52;--track:#1F2838;--tx:#E8EDF5;--tx2:#C3CCDB;--mut:#8E9AB0;--err:#FF7070;--ok:#34D17F;--blue:#60A5FA;--sky:#7DD3FC;--btn:#2563EB;--btnok:#16A34A;--on:#2E3B52}
 body[data-tema=claro]{--bg:#F4F6FA;--side:#FFFFFF;--card:#FFFFFF;--card2:#EDF1F7;--line:#E2E7EF;--line2:#CDD5E1;--track:#E8EDF5;--tx:#111827;--tx2:#374151;--mut:#5B6472;--err:#C4281C;--ok:#15803D;--blue:#2563EB;--sky:#0369A1;--btn:#2563EB;--btnok:#15803D;--on:#FFFFFF}
 body{--main:var(--blue);--src:var(--sky);--btnbg:var(--btn)}
 body.done{--main:var(--ok);--src:var(--ok);--btnbg:var(--btnok)}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--tx);font:14px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;transition:background .2s}
-.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 "LINE Seed JP",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;transition:background .2s}
+.mono{font-family:"JetBrains Mono","SF Mono",ui-monospace,Consolas,monospace}
 button{font:inherit;cursor:pointer}
 button:disabled{opacity:.45;cursor:default}
 .top{height:64px;flex:none;padding:0 26px;border-bottom:1px solid var(--line);background:var(--side);display:flex;align-items:center;gap:14px}
-.logo{width:34px;height:34px;border-radius:9px;background:var(--card2);display:flex;align-items:center;justify-content:center}
-.top h1{margin:0;font-size:17px;font-weight:650;letter-spacing:-.01em}
+.logo{width:36px;height:36px;border-radius:9px;background:var(--card2);display:flex;align-items:center;justify-content:center}
+.top h1{margin:0;font-family:"Tsukimi Rounded","LINE Seed JP",sans-serif;font-size:18px;font-weight:600}
+.lg-o{stroke:var(--blue)}.lg-o2{fill:var(--blue)}.lg-c{stroke:var(--ok)}.lg-c2{fill:var(--ok)}
 .top .sub{font-size:11px;color:var(--mut)}
 .pill{font-size:12px;font-weight:600;color:var(--main);border:1px solid var(--main);border-radius:999px;padding:6px 12px;white-space:nowrap}
 .pill.idle{color:var(--mut);border-color:var(--line2)}
@@ -82,10 +88,9 @@ main{flex:1;min-height:0;padding:20px 26px;display:flex;flex-direction:column;ga
 </head>
 <body data-tema="oscuro">
 <div class="top">
-  <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--main)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="7" height="12" rx="2"/><rect x="14" y="6" width="7" height="12" rx="2"/><path d="M10 12h4"/></svg></div>
+  <div class="logo"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><rect class="lg-o" x="8" y="30" width="26" height="40" rx="7" fill="none" stroke-width="6"/><circle class="lg-o2" cx="21" cy="60" r="3.5"/><rect class="lg-c" x="66" y="30" width="26" height="40" rx="7" fill="none" stroke-width="6"/><circle class="lg-c2" cx="79" cy="60" r="3.5"/><path d="M46 42l8 8-8 8" fill="none" stroke="var(--tx)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
   <div style="flex:1">
-    <h1>Copia Verificada</h1>
-    <div class="sub">Offload con checksum MD5 · varios orígenes, varios destinos · reporte PDF</div>
+    <h1>{{NOMBRE}}</h1>
   </div>
   <div class="pill idle" id="pill">Listo</div>
   <div class="toggle">

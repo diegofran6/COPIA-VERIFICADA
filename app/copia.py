@@ -18,6 +18,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import app_info  # noqa: E402
+import registro  # noqa: E402
+
+log = registro.log
 
 AQUI = app_info.RECURSOS
 
@@ -43,6 +46,7 @@ def set_e(**kw):
 
 
 def actividad(nombre, estado, ok=None):
+    (log.warning if ok is False else log.info)(f"{nombre}: {estado}")
     ACTIVIDAD.appendleft({"n": nombre, "e": estado, "ok": ok})
     set_e(actividad=list(ACTIVIDAD)[:12])
 
@@ -246,10 +250,12 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf):
                             else:
                                 est[j] = "ERROR DE CHECKSUM"
                                 errores.append(f"{nombres[i]}/{rel} → {info_d[j]['nombre']}: checksum no coincide")
+                                log.error(errores[-1])
                 except Cancelado:
                     raise
                 except Exception as ex:  # noqa: BLE001
                     errores.append(f"{nombres[i]}/{rel}: {ex}")
+                    log.exception(errores[-1])
                     est = [s if s and "ERROR" not in s else f"ERROR: {ex}" for s in est]
                 bien = not any("ERROR" in s for s in est)
                 ACTIVIDAD.popleft()
@@ -308,6 +314,7 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf):
                 pdfs = reporte.generar_pdf(datos, salidas, lambda t: set_e(mensaje=t))
             except Exception as ex:  # noqa: BLE001
                 errores_pdf = f"No se pudo crear el PDF: {ex}"
+                log.exception(errores_pdf)
                 set_e(mensaje=errores_pdf)
                 actividad("Reporte PDF", "no se pudo crear", False)
 
@@ -320,9 +327,12 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf):
         set_e(estado="terminado", mensaje=msg, reportes=reportes, pdfs=pdfs, trabajo_hecho=trabajo_total,
               archivos_hechos=ta)
         notificar(app_info.NOMBRE, msg)
+        log.info(f"Terminado: {msg}")
     except Cancelado:
+        log.info("Copia cancelada")
         set_e(estado="cancelado", mensaje="Copia cancelada. Si la vuelves a iniciar, retoma donde quedó.", archivo="")
     except Exception as ex:  # noqa: BLE001
+        log.exception("La copia se detuvo por un error")
         set_e(estado="error", mensaje=str(ex), archivo="")
 
 
@@ -339,6 +349,7 @@ def elegir_carpeta(prompt, varias=False):
                 tipo = webview.FileDialog.FOLDER
             except AttributeError:
                 pass
+            log.info(f"Diálogo: {prompt}")
             r = VENTANA[0].create_file_dialog(tipo, directory=app_info.carpeta_discos(), allow_multiple=varias)
             if app_info.ES_WINDOWS:
                 return [str(x).rstrip("\\/") + "\\" for x in (r or [])]
@@ -435,7 +446,7 @@ def guardar_config(c):
 # ------------------------------------------------------------------ servidor
 def html():
     with open(os.path.join(AQUI, "ui.html"), encoding="utf-8") as f:
-        return f.read().replace("Copia Verificada", app_info.NOMBRE)
+        return f.read().replace("{{NOMBRE}}", app_info.NOMBRE)
 
 
 class H(BaseHTTPRequestHandler):
@@ -467,6 +478,20 @@ class H(BaseHTTPRequestHandler):
             self._json(discos())
         elif self.path == "/config":
             self._json(leer_config())
+        elif self.path.startswith("/fuentes/"):
+            nombre = os.path.basename(self.path)
+            ruta = os.path.join(AQUI, "fuentes", nombre)
+            if nombre.endswith(".woff2") and os.path.isfile(ruta):
+                with open(ruta, "rb") as f:
+                    b = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "font/woff2")
+                self.send_header("Content-Length", str(len(b)))
+                self.send_header("Cache-Control", "max-age=86400")
+                self.end_headers()
+                self.wfile.write(b)
+            else:
+                self._json({}, 404)
         else:
             self._json({}, 404)
 
@@ -493,6 +518,8 @@ class H(BaseHTTPRequestHandler):
             ds = [d.strip() for d in data.get("destinos", []) if d.strip()]
             if not os_ or not ds:
                 return self._json({"ok": False, "error": "Elige al menos un origen y un destino"})
+            log.info(f"Iniciar copia · orígenes: {os_} · destinos: {ds} · verificar: {data.get('verificar', True)} "
+                     f"· PDF: {data.get('pdf', True)}")
             set_e(estado="escaneando", mensaje="Preparando…")
             threading.Thread(target=trabajo, args=(os_, ds, data.get("verificar", True), data.get("subcarpeta", True),
                                                    data.get("pdf", True)), daemon=True).start()
@@ -534,7 +561,21 @@ def vigilante():
             os._exit(0)
 
 
+def traer_config_anterior():
+    """Primera vez como Clonex: copia la configuración de la 2.0 (tema, últimas carpetas)."""
+    vieja = os.path.join(app_info.DATOS_ANTERIOR, "config.json")
+    if not os.path.exists(CONFIG) and os.path.exists(vieja):
+        try:
+            os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+            shutil.copy2(vieja, CONFIG)
+            log.info(f"Configuración traída de {vieja}")
+        except OSError:
+            log.exception("No se pudo traer la configuración anterior")
+
+
 def main():
+    registro.configurar()
+    traer_config_anterior()
     srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     if sys.platform == "darwin":
@@ -548,6 +589,7 @@ def main():
             ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
         except Exception:  # noqa: BLE001
             pass
+    log.info(f"Servidor local en {url}")
     print(url, flush=True)
     if "--sin-navegador" in sys.argv:
         threading.Thread(target=vigilante, daemon=True).start()

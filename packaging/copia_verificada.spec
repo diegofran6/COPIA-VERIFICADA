@@ -22,13 +22,13 @@ for nombre in ("ffmpeg", "ffprobe"):
     else:
         print(f"AVISO: no se encontró {p}; la app usará el ffmpeg del sistema si existe")
 
-datos = [(os.path.join(APP, "ui.html"), ".")]
+datos = [(os.path.join(APP, "ui.html"), "."), (os.path.join(APP, "fuentes"), "fuentes")]
 licencias = os.path.join(RAIZ, "packaging", "licencias")
 if os.path.isdir(licencias):
     datos.append((licencias, "licencias"))
 datos.append((os.path.join(ASSETS, "icono.icns" if ES_MAC else "icono.ico"), "."))
 
-ocultos = ["reporte", "app_info"]
+ocultos = ["reporte", "app_info", "registro"]
 if ES_MAC:
     ocultos += ["AVFoundation", "CoreMedia", "Quartz", "Foundation", "AppKit", "webview.platforms.cocoa"]
 if ES_WIN:
@@ -51,13 +51,13 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="CopiaVerificada",
+    name=app_info.EJECUTABLE,
     console=False,
     icon=icono,
     target_arch=os.environ.get("ARQUITECTURA") or None,
     version=os.path.join(SPECPATH, "windows", "version.txt") if ES_WIN else None,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="CopiaVerificada")
+coll = COLLECT(exe, a.binaries, a.datas, name=app_info.EJECUTABLE)
 
 if ES_MAC:
     app = BUNDLE(
