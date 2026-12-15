@@ -391,7 +391,9 @@ input,select{font:inherit}
   </section>
 
   <div class="pie">
-    <label><input type="checkbox" id="optV" checked> Verificar checksum MD5</label>
+    <label><input type="checkbox" id="optV" checked> Verificar con</label>
+    <select class="sel" id="optH" aria-label="Algoritmo de verificación" onchange="guardarOpc()" style="font-family:inherit;margin-left:-10px"><option value="md5">MD5</option><option value="xxh64">xxHash64 (más rápido)</option></select>
+    <label><input type="checkbox" id="optM" onchange="guardarOpc()"> Lista ASC MHL</label>
     <label><input type="checkbox" id="optS" checked> Carpeta con el nombre de cada origen</label>
     <label><input type="checkbox" id="optP" checked> Reporte PDF</label>
     <div class="esp"></div>
@@ -466,13 +468,14 @@ function tarjeta(lado,d,est,estCls,pct,inf,quitable,extra){
 function pintar(){
   const run=activo(), fin=E.estado==='terminado', vista=run||fin||E.estado==='cancelado'||(E.estado==='error'&&E.origenes&&E.origenes.length);
   document.body.classList.toggle('done',fin&&!(E.errores||[]).length);
-  ['addO','addD','optV','optS','optP'].forEach(i=>$(i).disabled=run);
+  ['addO','addD','optV','optS','optP','optH','optM'].forEach(i=>$(i).disabled=run);
+  $('optH').querySelector('[value=xxh64]').disabled=E.xxhash===false;
   $('addD').classList.toggle('oculto',modoP());$('optS').parentElement.classList.toggle('oculto',modoP());
   let hO='',hD='';
   const libres=DISCOS.filter(d=>!O.includes(norm(d.ruta))&&!D.includes(norm(d.ruta)));
   if(vista&&E.origenes&&E.origenes.length){
     E.origenes.forEach(o=>{const p=o.trabajo?Math.min(100,o.hecho/o.trabajo*100):0;
-      let est,cls='';if(o.estado==='ok'){est='✓ Verificado';if(!E.verificar)est='✓ Copiado'}else if(o.estado==='error'){est='Con errores';cls='err'}else if(o.estado==='copiando'){est=`Copiando ${Math.floor(p)} %`}else if(o.estado==='escaneando'){est='Escaneando…';cls='mut'}else{est='En espera';cls='mut'}
+      let est,cls='';if(o.estado==='ok'){est=o.formatear?'✓ Lista para formatear':fin&&E.verificar&&o.copias_ok===1?'✓ Verificada · falta respaldo':'✓ Verificado';if(!E.verificar)est='✓ Copiado'}else if(o.estado==='error'){est='Con errores';cls='err'}else if(o.estado==='copiando'){est=`Copiando ${Math.floor(p)} %`}else if(o.estado==='escaneando'){est='Escaneando…';cls='mut'}else{est='En espera';cls='mut'}
       if(E.estado==='cancelado'&&o.estado!=='ok'){est='Cancelado';cls='mut'}
       hO+=tarjeta('O',{nombre:o.nombre,ruta:o.ruta},est,cls,o.estado==='ok'?100:p,`${en(o.ruta)}${o.archivos} archivos · ${fmt(o.bytes)}`,false,detLinea(norm(o.ruta),true))});
     const tp=E.trabajo_total?Math.min(100,E.trabajo_hecho/E.trabajo_total*100):0;
@@ -559,7 +562,7 @@ function pintarEtapas(run,fin){
   const f1=vivo?fila(E.e1,'✓ verificado'):['','espera'];
   const f2=vivo?(E.etapas?fila(E.e2,'✓ verificado'):['','—']):(dosEt?['','espera']:['',modoP()?'sin respaldo':'—']);
   const et=[
-    [dosEt?'Tarjeta → Copia 1':'Copia y MD5',...f1],
+    [dosEt?'Tarjeta → Copia 1':'Copia y '+((E.algoritmo||$('optH').value)==='xxh64'?'xxHash':'MD5'),...f1],
     ['Revisión de clips','','Fase 2'],
     ['Copia 1 → respaldos',...f2],
     ['Reporte PDF',fin&&E.pdfs&&E.pdfs.length?'ok':E.estado==='reporte'?'cur':'',fin&&E.pdfs&&E.pdfs.length?'✓ listo':E.estado==='reporte'?'generando':pdf?'espera':'apagado']];
@@ -588,7 +591,7 @@ async function principal(){
   if(['cancelado','error'].includes(E.estado)){await api('/reiniciar',{});E={estado:'listo'}}
   const extra=modoP()?{rutas:O.map(r=>({ruta_rel:DET[r].ruta_rel,apartado:DET[r].apartado,carpeta:DET[r].carpeta,marca:DET[r].marca,modelo:DET[r].modelo})),
     proyecto:{nombre:PROY.nombre,dia:DIA,dia_txt:(PROY.fmt||'DIA_')+String(DIA+1).padStart(2,'0')}}:{};
-  const r=await api('/iniciar',{origenes:O,destinos:D,verificar:$('optV').checked,subcarpeta:$('optS').checked,pdf:$('optP').checked,...extra});
+  const r=await api('/iniciar',{origenes:O,destinos:D,verificar:$('optV').checked,subcarpeta:$('optS').checked,pdf:$('optP').checked,algoritmo:$('optH').value,mhl:$('optM').checked,...extra});
   if(!r.ok){E={estado:'error',mensaje:r.error,errores:[]};pintar()}else tick()}
 async function cancelar(){if(confirm('¿Cancelar la copia? Los archivos ya copiados se conservan y puedes retomarla después.'))await api('/cancelar',{})}
 function abrirPdf(rep){if(E.pdfs&&E.pdfs[0])api('/abrir',{ruta:E.pdfs[0]});else if(rep)aviso('Todavía no hay un PDF: aparece al terminar una copia')}
@@ -597,6 +600,7 @@ async function tick(){try{const e=await api('/estado');if(e.estado==='terminado'
   if(e.estado!=='listo'&&e.origenes&&e.origenes.length&&!O.length){O=e.origenes.map(o=>norm(o.ruta));D=(e.destinos||[]).map(d=>norm(d.ruta))}pintar()}catch(_){}}
 async function cargarDiscos(){if(activo())return;try{DISCOS=await api('/discos');if(modoP())discosProyecto();pintar();if(VISTA==='inicio')pintarDiscosInicio();if(VISTA==='nuevo'&&!ED)pintarDiscos()}catch(_){}}
 ['optS'].forEach(i=>$(i).onchange=pintar);
+function guardarOpc(){api('/config',{algoritmo:$('optH').value,mhl:$('optM').checked}).catch(()=>{})}
 
 // ---------- copia dentro del proyecto (Fase 1 · Bloque A)
 let DET={},FORZ={},STATS={};
@@ -860,7 +864,7 @@ function pintarReporte(){
   $('rTablas').innerHTML=`<div class="tabla"><h3>${ap} · ${d} · ${t}<small>${audio?'Sound Devices MixPre-10':ap==='TVC'?'ARRI Alexa Mini LF':'Sony FX6'} · ${n} ${audio?'archivos':'clips'} · datos de ejemplo</small></h3><table><thead><tr>${cab}</tr></thead><tbody>${filas}</tbody></table></div>`;
 }
 
-(async()=>{try{const c=await api('/config');tema(c.tema||'oscuro');if(Array.isArray(c.proyectos))PROYECTOS=c.proyectos;if(c.plantillas&&typeof c.plantillas==='object')TPLS=c.plantillas}catch(_){tema('oscuro')}
+(async()=>{try{const c=await api('/config');tema(c.tema||'oscuro');if(Array.isArray(c.proyectos))PROYECTOS=c.proyectos;if(c.plantillas&&typeof c.plantillas==='object')TPLS=c.plantillas;if(c.algoritmo)$('optH').value=c.algoritmo;$('optM').checked=!!c.mhl}catch(_){tema('oscuro')}
   await cargarDiscos();await tick();ir(activo()?'copia':'inicio');setInterval(tick,600);setInterval(cargarDiscos,4000)})();
 </script>
 </body>

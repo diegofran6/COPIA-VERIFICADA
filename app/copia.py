@@ -7,6 +7,7 @@ import errno
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -84,8 +85,27 @@ def listar(origen):
     return out
 
 
+HASH = ["md5"]          # algoritmo de la copia en curso: "md5" o "xxh64"
+NOMBRE_HASH = {"md5": "MD5", "xxh64": "xxHash64"}
+
+
+def nuevo_hash():
+    if HASH[0] == "xxh64":
+        import xxhash
+        return xxhash.xxh64()
+    return hashlib.md5()
+
+
+def hay_xxhash():
+    try:
+        import xxhash  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
 def hash_archivo(ruta, progreso):
-    h = hashlib.md5()
+    h = nuevo_hash()
     with open(ruta, "rb") as f:
         while True:
             if CANCELAR.is_set():
@@ -99,7 +119,7 @@ def hash_archivo(ruta, progreso):
 
 
 def copiar(src, dsts, progreso):
-    h = hashlib.md5()
+    h = nuevo_hash()
     tmps = [d + ".copiando" for d in dsts]
     for d in dsts:
         os.makedirs(os.path.dirname(d), exist_ok=True)
@@ -222,9 +242,75 @@ def con_pausa(raices, accion, al_reintentar):
             esperar_discos(raices, caidos)
 
 
-def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, proyecto=None):
+def c4_id(datos):
+    """Identificador C4 (SMPTE ST 2114) que usa la cadena de ASC MHL."""
+    n = int.from_bytes(hashlib.sha512(datos).digest(), "big")
+    alfa = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+    t = ""
+    while n:
+        n, r = divmod(n, 58)
+        t = alfa[r] + t
+    return "c4" + t.rjust(88, "1")
+
+
+def escribir_mhl(base, filas, algoritmo):
+    """Agrega una generación ASC MHL v2 en base/ascmhl con los archivos verificados de esta tarjeta."""
+    from xml.sax.saxutils import escape, quoteattr
+    carpeta = os.path.join(base, "ascmhl")
+    os.makedirs(carpeta, exist_ok=True)
+    previas = sorted(f for f in os.listdir(carpeta) if f.endswith(".mhl"))
+    ya = set()
+    for f in previas:
+        try:
+            with open(os.path.join(carpeta, f), encoding="utf-8") as fh:
+                ya |= set(re.findall(r"<path[^>]*>([^<]*)</path>", fh.read()))
+        except OSError:
+            pass
+    ahora = datetime.now().astimezone()
+    fecha = ahora.isoformat(timespec="seconds")
+    gen = len(previas) + 1
+    from datetime import timezone
+    nombre = f"{gen:04d}_{os.path.basename(os.path.normpath(base))}_{ahora.astimezone(timezone.utc).strftime('%Y-%m-%d_%H%M%S')}Z.mhl"
+    filas_xml = []
+    for rel, tam, ck in filas:
+        rel_mhl = rel.replace(os.sep, "/")
+        ruta = os.path.join(base, rel)
+        try:
+            mod = datetime.fromtimestamp(os.path.getmtime(ruta)).astimezone().isoformat(timespec="seconds")
+        except OSError:
+            mod = fecha
+        accion = "verified" if escape(rel_mhl) in ya else "original"
+        filas_xml.append(f'    <hash>\n      <path size="{tam}" lastmodificationdate="{mod}">{escape(rel_mhl)}</path>\n'
+                         f'      <{algoritmo} action="{accion}" hashdate="{fecha}">{ck}</{algoritmo}>\n    </hash>')
+    ignorar = [".DS_Store", "ascmhl", "ascmhl/", "_reporte_*.csv", "_checksums_*", "*.copiando"]
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">\n'
+           '  <creatorinfo>\n'
+           f'    <creationdate>{fecha}</creationdate>\n'
+           f'    <hostname>{escape(platform.node() or "Clonex")}</hostname>\n'
+           f'    <tool version={quoteattr(app_info.VERSION)}>{escape(app_info.NOMBRE)}</tool>\n'
+           '  </creatorinfo>\n  <processinfo>\n    <process>transfer</process>\n    <ignore>\n'
+           + "".join(f"      <pattern>{escape(x)}</pattern>\n" for x in ignorar) +
+           '    </ignore>\n  </processinfo>\n  <hashes>\n' + "\n".join(filas_xml) + '\n  </hashes>\n</hashlist>\n')
+    datos = xml.encode("utf-8")
+    with open(os.path.join(carpeta, nombre), "wb") as f:
+        f.write(datos)
+    # cadena: ascmhl_chain.xml con el C4 de cada generación
+    entradas = []
+    for k, f in enumerate(previas + [nombre], 1):
+        with open(os.path.join(carpeta, f), "rb") as fh:
+            entradas.append(f'  <hashlist sequencenr="{k}">\n    <path>{escape(f)}</path>\n    <c4>{c4_id(fh.read())}</c4>\n  </hashlist>')
+    with open(os.path.join(carpeta, "ascmhl_chain.xml"), "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">\n'
+                + "\n".join(entradas) + "\n</ascmhldirectory>\n")
+    return os.path.join(carpeta, nombre)
+
+
+def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, proyecto=None, algoritmo="md5", mhl=False):
     try:
         CANCELAR.clear()
+        if algoritmo not in NOMBRE_HASH or (algoritmo == "xxh64" and not hay_xxhash()):
+            algoritmo = "md5"
+        HASH[0] = algoritmo
         ACTIVIDAD.clear()
         origenes = [os.path.abspath(o.rstrip("/") or "/") for o in origenes]
         destinos = [os.path.abspath(d.rstrip("/") or "/") for d in destinos]
@@ -248,6 +334,7 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
         d2 = list(range(1, len(destinos))) if etapas else []
         guardar_pendiente({"origenes": origenes, "destinos": destinos, "verificar": verificar, "subcarpeta": subcarpeta,
                            "pdf": hacer_pdf, "rutas": rutas, "proyecto": proyecto,
+                           "algoritmo": algoritmo, "mhl": mhl,
                            "fecha": datetime.now().isoformat(timespec="seconds")})
 
         nombres, usados = [], {}
@@ -264,6 +351,7 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
         set_e(estado="escaneando", mensaje="Escaneando orígenes…", errores=[], reportes=[], pdfs=[], archivo="",
               trabajo_hecho=0, copiado=0, archivos_hechos=0, velocidad=0, restante=0, duracion=0, pausa="",
               origenes=info_o, destinos=info_d, actividad=[], verificar=verificar, etapas=etapas, etapa=1,
+              algoritmo=algoritmo, mhl=mhl,
               e1=dict(e1), e2=dict(e2))
 
         listas = []
@@ -456,16 +544,27 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
                     rp = os.path.join(b, f"_reporte_{nombres[i]}_{sello}.csv")
                     with open(rp, "w", newline="", encoding="utf-8") as f:
                         w = csv.writer(f)
-                        w.writerow(["archivo", "bytes", "md5", "estado"])
+                        w.writerow(["archivo", "bytes", algoritmo, "estado"])
                         for rel, t, ck, est in filas:
                             w.writerow([rel, t, ck, est[j]])
                     if verificar:
-                        with open(os.path.join(b, f"_checksums_{nombres[i]}_{sello}.md5"), "w", encoding="utf-8") as f:
+                        with open(os.path.join(b, f"_checksums_{nombres[i]}_{sello}.{algoritmo}"), "w", encoding="utf-8") as f:
                             for rel, _, ck, _ in filas:
                                 f.write(f"{ck}  {rel}\n")
                     reportes.append(rp)
+                    buenos = [(rel, t, ck) for rel, t, ck, est in filas if ck and "OK" in est[j]]
+                    if mhl and verificar and buenos:
+                        escribir_mhl(b, buenos, algoritmo)
                 except OSError:
                     log.exception(f"No se pudo escribir el reporte en {b}")
+            # lista para formatear: verificada en la Copia 1 y en al menos un respaldo (2 copias completas)
+            copias_ok = sum(1 for j in hechos_d if filas and all("OK" in est[j] for _, _, _, est in filas))
+            info_o[i].update(copias_ok=copias_ok,
+                             formatear=bool(verificar and copias_ok >= 2
+                                            and not any(e.startswith(nombres[i] + "/") for e in errores)))
+            if info_o[i]["formatear"]:
+                actividad(nombres[i], "✓ lista para formatear", True)
+        set_e(origenes=[dict(x) for x in info_o])
 
         pdfs = []
         if hacer_pdf:
@@ -478,7 +577,7 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
                     except OSError:
                         pass
                 datos = {
-                    "fecha": fecha, "verificar": verificar, "errores": errores, "duracion": dur,
+                    "fecha": fecha, "verificar": verificar, "algoritmo": NOMBRE_HASH[algoritmo], "errores": errores, "duracion": dur,
                     "velocidad": tb / dur if dur > 0 else 0, "total_archivos": ta, "total_bytes": tb,
                     "destinos": [info_d[j] for j in hechos_d],
                     "origenes": [{"nombre": p["nombre"], "ruta": p["ruta"], "archivos": p["archivos"],
@@ -516,7 +615,8 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
                         "clips": sum(1 for r, _ in po["archivos"] if os.path.splitext(r)[1].lower() in MEDIOS),
                         "errores": sum(1 for e in errores if e.startswith(po["nombre"] + "/")),
                         "destinos": [info_d[j]["nombre"] for j in hechos_d],
-                        "respaldos": e2["estado"]})
+                        "respaldos": e2["estado"], "formatear": info_o[i].get("formatear", False),
+                        "algoritmo": algoritmo})
                 guardar_registro(proyecto["nombre"], reg)
             except Exception:  # noqa: BLE001
                 log.exception("No se pudo guardar el registro del proyecto")
@@ -528,10 +628,14 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
         elif errores:
             msg = f"Terminó con {len(errores)} error(es). NO formatees las tarjetas."
         elif etapas:
-            msg = (f"Etapas 1 y 2 verificadas: {ta} archivos, {legible(tb)} en la Copia 1 y "
-                   f"{n_resp} respaldo{'s' if n_resp > 1 else ''}. Las tarjetas se pueden liberar.")
+            msg = (f"Etapas 1 y 2 verificadas con {NOMBRE_HASH[algoritmo]}: {ta} archivos, {legible(tb)} en la Copia 1 y "
+                   f"{n_resp} respaldo{'s' if n_resp > 1 else ''}. Tarjetas listas para formatear.")
+        elif verificar and len(hechos_d) >= 2:
+            msg = (f"Todo verificado con {NOMBRE_HASH[algoritmo]}: {ta} archivos, {legible(tb)} en {len(hechos_d)} discos. "
+                   "Tarjetas listas para formatear.")
         elif verificar:
-            msg = f"Todo verificado: {ta} archivos, {legible(tb)}. Los orígenes se pueden liberar."
+            msg = (f"Verificado con {NOMBRE_HASH[algoritmo]}: {ta} archivos, {legible(tb)}. Hay una sola copia: "
+                   "haz un respaldo antes de formatear las tarjetas.")
         else:
             msg = f"Copia completa (sin verificar): {ta} archivos, {legible(tb)}."
         borrar_pendiente()
@@ -834,6 +938,7 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/estado":
             with LOCK:
                 e = dict(E)
+            e["xxhash"] = hay_xxhash()
             if e["estado"] not in EN_CURSO:
                 p = leer_pendiente()
                 if p:
@@ -906,7 +1011,8 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "error": "Las carpetas del proyecto no son válidas"})
             set_e(estado="escaneando", mensaje="Preparando…")
             threading.Thread(target=trabajo, args=(os_, ds, data.get("verificar", True), data.get("subcarpeta", True),
-                                                   data.get("pdf", True), rutas, data.get("proyecto") or None),
+                                                   data.get("pdf", True), rutas, data.get("proyecto") or None,
+                                                   data.get("algoritmo", "md5"), bool(data.get("mhl", False))),
                              daemon=True).start()
             self._json({"ok": True})
         elif self.path == "/retomar":
@@ -923,7 +1029,8 @@ class H(BaseHTTPRequestHandler):
             set_e(estado="escaneando", mensaje="Retomando…")
             threading.Thread(target=trabajo, args=(p["origenes"], p["destinos"], p.get("verificar", True),
                                                    p.get("subcarpeta", True), p.get("pdf", True), p.get("rutas"),
-                                                   p.get("proyecto")), daemon=True).start()
+                                                   p.get("proyecto"), p.get("algoritmo", "md5"), bool(p.get("mhl"))),
+                             daemon=True).start()
             self._json({"ok": True, "proyecto": (p.get("proyecto") or {}).get("nombre"),
                         "dia": (p.get("proyecto") or {}).get("dia")})
         elif self.path == "/descartar_pendiente":

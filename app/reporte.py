@@ -394,7 +394,7 @@ def generar_pdf(datos, salidas, progreso=lambda txt: None):
         c.drawString(M + 150, y[0], recortar(o["ruta"], 230))
         c.drawRightString(W - M, y[0], f"{len(o['archivos'])} archivos · {legible(sum(b for _, b in o['archivos']))}")
         y[0] -= 16
-    titulo_seccion("Destinos", f"{len(datos['destinos'])} disco(s) · MD5 " + ("verificado" if datos["verificar"] else "no verificado"))
+    titulo_seccion("Destinos", f"{len(datos['destinos'])} disco(s) · {datos.get('algoritmo', 'MD5')} " + ("verificado" if datos["verificar"] else "no verificado"))
     for d in datos["destinos"]:
         espacio(16)
         c.setFont("Helvetica-Bold", 10)
@@ -496,7 +496,7 @@ def generar_pdf(datos, salidas, progreso=lambda txt: None):
                 y[0] -= 12
 
     # --- detalle de verificación
-    titulo_seccion("Detalle de verificación", "MD5 por archivo")
+    titulo_seccion("Detalle de verificación", f"{datos.get('algoritmo', 'MD5')} por archivo")
     nd = len(datos["destinos"])
     for o in datos["origenes"]:
         espacio(28)
