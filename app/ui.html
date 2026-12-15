@@ -239,6 +239,9 @@ input,select{font:inherit}
 .tabla tr:last-child td{border-bottom:none}
 .tabla td.e,.tabla th.e{text-align:right}
 .thumbs{display:flex;gap:4px}.thumbs i{width:26px;height:15px;border-radius:3px;display:block}
+.det{margin-top:6px;font-size:12px;color:var(--tx2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.det b{color:var(--tx)}.det .mut,.det.mut{color:var(--mut)}.det.err{color:var(--err)}
+.det.duda{color:var(--warn)}.det .sel{font-family:inherit}.det .enlace{font-size:12px}
 .aviso{position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);background:var(--card2);color:var(--tx);border:1px solid var(--line2);border-radius:10px;padding:11px 18px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:9}
 .aviso.ver{opacity:1;transform:translate(-50%,0)}
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
@@ -253,7 +256,7 @@ input,select{font:inherit}
   </div>
   <div class="vline oculto" id="vl"></div>
   <h2 class="titulo oculto" id="titulo"></h2>
-  <select class="diaSel oculto" id="diaSel" aria-label="Día de rodaje" onchange="DIA=+this.value"></select>
+  <select class="diaSel oculto" id="diaSel" aria-label="Día de rodaje" onchange="DIA=+this.value;pintarDiaSel();redetectar()"></select>
   <span class="mono oculto" id="diaTxt" style="font-size:13px;color:var(--mut)"></span>
   <div style="flex:1"></div>
   <button class="lnk w oculto" id="lnkAl" onclick="ir('alertas')">Alertas (ejemplo) →</button>
@@ -330,7 +333,8 @@ input,select{font:inherit}
       <div class="afila"><span>Tarjetas</span><div class="fijo mono">Rollo (A001) o TARJETA_##</div></div>
       <div class="sep2" style="margin:2px 0"></div>
       <div class="arb mono" id="npArbol"></div>
-      <div class="dos"><button class="bchico" onclick="pronto(1)">Usar plantilla…</button><button class="bchico" onclick="pronto(1)">Guardar como plantilla</button></div>
+      <div id="npTpl" style="display:flex;flex-direction:column;gap:6px"></div>
+      <div class="dos"><button class="bchico" id="bUsarTpl" onclick="TPLV=!TPLV;ED=null;pintarTpl()">Usar plantilla…</button><button class="bchico" onclick="TPLV=false;editar('tpl')">Guardar como plantilla</button></div>
     </div>
     <div class="pieN"><button class="bsec" onclick="ir('inicio')">Cancelar</button><button class="bpri" onclick="crear()">Crear proyecto</button></div>
   </div>
@@ -431,8 +435,8 @@ function tema(t){document.body.dataset.tema=t;$('tClaro').classList.toggle('on',
 
 // ---------- selección
 function activo(){return ACTIVO.includes(E.estado)}
-function usar(lado,ruta){if(activo())return;ruta=norm(ruta);O=O.filter(x=>x!==ruta);D=D.filter(x=>x!==ruta);(lado==='O'?O:D).push(ruta);infoDe([ruta]);pintar()}
-function quitar(lado,ruta){if(activo())return;if(lado==='O')O=O.filter(x=>x!==ruta);else D=D.filter(x=>x!==ruta);pintar()}
+function usar(lado,ruta){if(activo())return;ruta=norm(ruta);if(lado==='D'&&modoP())return;O=O.filter(x=>x!==ruta);D=D.filter(x=>x!==ruta);(lado==='O'?O:D).push(ruta);infoDe([ruta]);pintar();if(lado==='O'&&modoP())redetectar()}
+function quitar(lado,ruta){if(activo())return;if(lado==='O'){O=O.filter(x=>x!==ruta);delete DET[ruta];delete FORZ[ruta]}else D=D.filter(x=>x!==ruta);pintar();if(lado==='O'&&modoP())redetectar()}
 async function agregar(lado){if(activo())return;const r=await api('/elegir',{prompt:lado==='O'?'Elige uno o varios ORÍGENES (⌘ + clic para varios)':'Elige uno o varios DESTINOS (⌘ + clic para varios)',varias:true});(r.rutas||[]).forEach(p=>usar(lado,p))}
 async function infoDe(rutas){const f=rutas.filter(r=>!DISCOS.some(d=>norm(d.ruta)===r));if(!f.length)return;const r=await api('/info',{rutas:f});r.forEach(x=>INFO[norm(x.ruta)]=x);pintar()}
 function discoDe(r){r=norm(r);let m=null;
@@ -445,11 +449,11 @@ function en(r){const d=discoDe(r);return norm(r)===d.raiz||norm(r)===d.raiz+'\\'
 function datos(r){return DISCOS.find(d=>norm(d.ruta)===r)||INFO[r]||{nombre:nombre(r),ruta:r}}
 
 // ---------- pintar
-function tarjeta(lado,d,est,estCls,pct,inf,quitable){
+function tarjeta(lado,d,est,estCls,pct,inf,quitable,extra){
   const ic=lado==='O'?'<path d="M6 3h9l4 4v14H6z"/><path d="M9 3v4M12 3v4M15 3v4"/>':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18"/>';
   return `<div class="disco ${lado==='O'?'o':''}"><div class="fila">
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--tx)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>
-  <div style="flex:1;min-width:0"><div class="nom">${esc(d.nombre)}</div><div class="inf mono">${esc(inf)}</div></div>
+  <div style="flex:1;min-width:0"><div class="nom">${esc(d.nombre)}</div><div class="inf mono">${esc(inf)}</div>${extra||''}</div>
   ${est?`<span class="est ${estCls||''}">${esc(est)}</span>`:''}
   ${quitable?`<button class="x" title="Quitar" aria-label="Quitar ${esc(d.nombre)}" onclick='quitar("${lado}",${JSON.stringify(d.ruta)})'>✕</button>`:''}
   </div>${pct===null?'':`<div class="bar"><div style="width:${pct}%"></div></div>`}</div>`}
@@ -458,23 +462,27 @@ function pintar(){
   const run=activo(), fin=E.estado==='terminado', vista=run||fin||E.estado==='cancelado'||(E.estado==='error'&&E.origenes&&E.origenes.length);
   document.body.classList.toggle('done',fin&&!(E.errores||[]).length);
   ['addO','addD','optV','optS','optP'].forEach(i=>$(i).disabled=run);
+  $('addD').classList.toggle('oculto',modoP());$('optS').parentElement.classList.toggle('oculto',modoP());
   let hO='',hD='';
   const libres=DISCOS.filter(d=>!O.includes(norm(d.ruta))&&!D.includes(norm(d.ruta)));
   if(vista&&E.origenes&&E.origenes.length){
     E.origenes.forEach(o=>{const p=o.trabajo?Math.min(100,o.hecho/o.trabajo*100):0;
       let est,cls='';if(o.estado==='ok'){est='✓ Verificado';if(!E.verificar)est='✓ Copiado'}else if(o.estado==='error'){est='Con errores';cls='err'}else if(o.estado==='copiando'){est=`Copiando ${Math.floor(p)} %`}else if(o.estado==='escaneando'){est='Escaneando…';cls='mut'}else{est='En espera';cls='mut'}
       if(E.estado==='cancelado'&&o.estado!=='ok'){est='Cancelado';cls='mut'}
-      hO+=tarjeta('O',{nombre:o.nombre,ruta:o.ruta},est,cls,o.estado==='ok'?100:p,`${en(o.ruta)}${o.archivos} archivos · ${fmt(o.bytes)}`,false)});
+      hO+=tarjeta('O',{nombre:o.nombre,ruta:o.ruta},est,cls,o.estado==='ok'?100:p,`${en(o.ruta)}${o.archivos} archivos · ${fmt(o.bytes)}`,false,detLinea(norm(o.ruta),true))});
     const tp=E.trabajo_total?Math.min(100,E.trabajo_hecho/E.trabajo_total*100):0;
     (E.destinos||[]).forEach(d=>{let est=fin?(E.errores.length?'Con errores':`✓ ${E.total_archivos}/${E.total_archivos}`):`${Math.floor(tp)} %`;
       hD+=tarjeta('D',d,est,fin&&E.errores.length?'err':'',fin?100:tp,en(d.ruta)+(d.libre!==undefined?`${fmt(d.libre)} libres de ${fmt(d.total)}`:d.ruta),false)});
   }else{
-    O.forEach(r=>{const d=datos(r);hO+=tarjeta('O',{...d,ruta:r},'','',null,en(r)+(d.usado!==undefined?`${fmt(d.usado)} usados`:'carpeta'),true)});
-    D.forEach(r=>{const d=datos(r);hD+=tarjeta('D',{...d,ruta:r},'','',null,en(r)+(d.total?`${fmt(d.libre)} libres de ${fmt(d.total)}`:r),true)});
+    O.forEach(r=>{const d=datos(r);hO+=tarjeta('O',{...d,ruta:r},'','',null,en(r)+(d.usado!==undefined?`${fmt(d.usado)} usados`:'carpeta'),true,modoP()?detLinea(r):'')});
+    if(modoP())PROY.rutas.forEach((r,i)=>{const d=DISCOS.find(x=>norm(x.ruta)===r);const rol=i===0?'Copia 1':'Copia 2';
+      hD+=d?tarjeta('D',{...d,ruta:r},rol,'mut',null,`${fmt(d.libre)} libres de ${fmt(d.total)}`,false)
+        :`<div class="vacio" style="color:var(--warn);border-color:var(--warn)">${rol} · ${esc((PROY.discos||[])[i]||nombre(r))} no está conectado</div>`});
+    else D.forEach(r=>{const d=datos(r);hD+=tarjeta('D',{...d,ruta:r},'','',null,en(r)+(d.total?`${fmt(d.libre)} libres de ${fmt(d.total)}`:r),true)});
     if(!O.length)hO+=`<div class="vacio">Elige uno o varios discos de origen<br>(tarjetas, SSD de cámara…)</div>`;
-    if(!D.length)hD+=`<div class="vacio">Elige uno o varios discos de destino<br>(RAID, backups…)</div>`;
+    if(!D.length&&!modoP())hD+=`<div class="vacio">Elige uno o varios discos de destino<br>(RAID, backups…)</div>`;
     libres.forEach(d=>{hO+=`<div class="libre o"><span>${esc(d.nombre)} · ${fmt(d.usado)} usados</span><button onclick='usar("O",${JSON.stringify(d.ruta)})'>+ Usar como origen</button></div>`;
-      hD+=`<div class="libre"><span>${esc(d.nombre)} · ${fmt(d.libre)} libres</span><button onclick='usar("D",${JSON.stringify(d.ruta)})'>+ Usar como destino</button></div>`});
+      if(!modoP())hD+=`<div class="libre"><span>${esc(d.nombre)} · ${fmt(d.libre)} libres</span><button onclick='usar("D",${JSON.stringify(d.ruta)})'>+ Usar como destino</button></div>`});
   }
   $('listaO').innerHTML=hO;$('listaD').innerHTML=hD;
   const nO=vista&&E.origenes&&E.origenes.length?E.origenes.length:O.length, nD=vista&&E.destinos&&E.destinos.length?E.destinos.length:D.length;
@@ -484,7 +492,7 @@ function pintar(){
   $('totO').textContent=vista&&E.total_bytes?`${fmt(E.total_bytes)} en total`:'';
   const subc=$('optS').checked;
   const nombres=(vista&&E.origenes&&E.origenes.length?E.origenes.map(o=>o.nombre):O.map(r=>datos(r).nombre||nombre(r)));
-  $('totD').textContent=subc&&nombres.length?('carpetas '+nombres.slice(0,3).map(n=>'/'+n).join(', ')+(nombres.length>3?'…':'')):'';
+  $('totD').textContent=modoP()?`carpetas del proyecto ${PROY.nombre}/`:subc&&nombres.length?('carpetas '+nombres.slice(0,3).map(n=>'/'+n).join(', ')+(nombres.length>3?'…':'')):'';
   // centro
   const tp=E.trabajo_total?Math.min(100,E.trabajo_hecho/E.trabajo_total*100):0;
   const pctV=fin?100:(run||E.estado==='cancelado')?tp:0;
@@ -524,7 +532,7 @@ function pintar(){
   const b=$('bMain');
   if(run){b.textContent=E.estado==='reporte'?'Generando PDF…':E.estado==='escaneando'?'Escaneando…':'Copiando…';b.disabled=true}
   else if(fin||E.estado==='cancelado'||E.estado==='error'){b.textContent=fin?'Nueva copia':'Reintentar';b.disabled=false}
-  else{b.textContent='Iniciar copia';b.disabled=!(O.length&&D.length)}
+  else{b.textContent='Iniciar copia';b.disabled=!(O.length&&D.length)||(modoP()&&!O.every(r=>DET[r]&&DET[r].ruta_rel))}
   $('bCan').classList.toggle('oculto',!run||E.estado==='reporte');
   $('bPdf').classList.toggle('oculto',!(fin&&E.pdfs&&E.pdfs.length));
   $('pill').classList.toggle('oculto',!['copia','alertas'].includes(VISTA)&&!run);
@@ -543,17 +551,48 @@ function pintarEtapas(run,fin){
 
 // ---------- acciones
 async function principal(){
-  if(E.estado==='terminado'){await api('/reiniciar',{});E={estado:'listo'};O=[];pintar();return}
+  if(E.estado==='terminado'){await api('/reiniciar',{});E={estado:'listo'};O=[];DET={};FORZ={};if(modoP())cargarStats();pintar();return}
   if(['cancelado','error'].includes(E.estado)){await api('/reiniciar',{});E={estado:'listo'}}
-  const r=await api('/iniciar',{origenes:O,destinos:D,verificar:$('optV').checked,subcarpeta:$('optS').checked,pdf:$('optP').checked});
+  const extra=modoP()?{rutas:O.map(r=>({ruta_rel:DET[r].ruta_rel,apartado:DET[r].apartado,carpeta:DET[r].carpeta,marca:DET[r].marca,modelo:DET[r].modelo})),
+    proyecto:{nombre:PROY.nombre,dia:DIA,dia_txt:(PROY.fmt||'DIA_')+String(DIA+1).padStart(2,'0')}}:{};
+  const r=await api('/iniciar',{origenes:O,destinos:D,verificar:$('optV').checked,subcarpeta:$('optS').checked,pdf:$('optP').checked,...extra});
   if(!r.ok){E={estado:'error',mensaje:r.error,errores:[]};pintar()}else tick()}
 async function cancelar(){if(confirm('¿Cancelar la copia? Los archivos ya copiados se conservan y puedes retomarla después.'))await api('/cancelar',{})}
 function abrirPdf(rep){if(E.pdfs&&E.pdfs[0])api('/abrir',{ruta:E.pdfs[0]});else if(rep)aviso('Todavía no hay un PDF: aparece al terminar una copia')}
 function mostrarPdf(){if(E.pdfs&&E.pdfs[0])api('/abrir',{ruta:E.pdfs[0],mostrar:true});else aviso('Todavía no hay un reporte: aparece al terminar una copia')}
 async function tick(){try{const e=await api('/estado');if(e.estado==='terminado'&&ACTIVO.includes(E.estado)&&e.pdfs&&e.pdfs.length)api('/abrir',{ruta:e.pdfs[0]});if(!(e.estado==='listo'&&E.estado==='error'))E=e;
   if(e.estado!=='listo'&&e.origenes&&e.origenes.length&&!O.length){O=e.origenes.map(o=>norm(o.ruta));D=(e.destinos||[]).map(d=>norm(d.ruta))}pintar()}catch(_){}}
-async function cargarDiscos(){if(activo())return;try{DISCOS=await api('/discos');pintar();if(VISTA==='inicio')pintarDiscosInicio();if(VISTA==='nuevo'&&!ED)pintarDiscos()}catch(_){}}
+async function cargarDiscos(){if(activo())return;try{DISCOS=await api('/discos');if(modoP())discosProyecto();pintar();if(VISTA==='inicio')pintarDiscosInicio();if(VISTA==='nuevo'&&!ED)pintarDiscos()}catch(_){}}
 ['optS'].forEach(i=>$(i).onchange=pintar);
+
+// ---------- copia dentro del proyecto (Fase 1 · Bloque A)
+let DET={},FORZ={},STATS={};
+function modoP(){return!!(PROY&&PROY.rutas&&PROY.rutas.length&&PROY.apartadosDef)}
+function discosProyecto(){if(activo()||!modoP())return;const vivos=DISCOS.map(d=>norm(d.ruta));D=PROY.rutas.filter(r=>vivos.includes(r))}
+let detSeq=0;
+async function redetectar(){
+  if(!modoP()||activo())return;const seq=++detSeq,ocup=[];
+  for(const r of O){
+    const res=await api('/detectar',{ruta:r,proyecto:{nombre:PROY.nombre,orden:PROY.orden,fmt:PROY.fmt,apartados:PROY.apartadosDef},dia:DIA,destinos:D,ocupadas:ocup,apartado:FORZ[r]||null});
+    if(seq!==detSeq)return;DET[r]=res;if(res.ruta_rel)ocup.push(res.ruta_rel);
+  }
+  pintar();
+}
+function forzar(r,ap){FORZ[r]=ap;redetectar()}
+function detLinea(r,enCurso){
+  const d=DET[r];if(!modoP()&&!enCurso)return'';if(!d)return modoP()?'<div class="det mut">Reconociendo la cámara…</div>':'';
+  if(d.error)return`<div class="det err">${esc(d.error)}</div>`;
+  const cam=[d.marca,d.modelo].filter(Boolean).join(' ')||(d.tipo==='audio'?'Grabadora de audio':'Cámara desconocida');
+  const dest=d.ruta_rel?d.ruta_rel.split('/').slice(1).join('/'):'';
+  if(enCurso)return dest?`<div class="det">→ ${esc(dest)}</div>`:'';
+  if(d.duda||!d.apartado)return`<div class="det duda"><span>${esc(cam)}${d.motivo?' · '+esc(d.motivo):''}</span>
+    <select class="sel" aria-label="Apartado para ${esc(nombre(r))}" onchange='forzar(${JSON.stringify(r)},this.value)'><option value="">¿A qué apartado va?</option>${d.opciones.map(o=>`<option ${o===d.apartado&&FORZ[r]?'selected':''}>${esc(o)}</option>`).join('')}</select>
+    ${dest&&FORZ[r]?`<span>→ ${esc(dest)}</span>`:''}</div>`;
+  return`<div class="det"><b>${esc(cam)}</b> → ${esc(dest)}${d.ya_existe?' <span class="mut">(retoma la copia anterior)</span>':''}
+    <button class="enlace" onclick='cambiarAp(${JSON.stringify(r)})'>cambiar</button></div>`;
+}
+function cambiarAp(r){DET[r]={...DET[r],duda:true};pintar()}
+async function cargarStats(){try{STATS=await api('/proyectos_stats')}catch(_){STATS={}}if(VISTA==='inicio')pintarInicio(true)}
 
 // =====================================================================
 // Vistas nuevas (Bloque A). Datos de ejemplo: se conectan en la Fase 1.
@@ -577,7 +616,7 @@ function ir(v){
   $('lnkRep').classList.toggle('oculto',v!=='copia');
   $('repBtns').classList.toggle('oculto',v!=='reporte');
   if(PROY)pintarDiaSel();
-  if(v==='inicio')pintarInicio();
+  if(v==='inicio'){pintarInicio();cargarStats()}
   if(v==='alertas')pintarAlertas();
   if(v==='reporte')pintarReporte();
   pintar();
@@ -600,7 +639,10 @@ let PROYECTOS=[
   {nombre:'CAMPANA_VERANO',estado:'completo',dias:2,apartados:['TVC · RED V-Raptor','AUDIO · Zoom F8n'],tarjetas:9,tam:'3,1 TB',clips:288,alertas:1,aceptadas:true,fecha:'28/11/2026'},
   {nombre:'DOCUMENTAL_COSTA',estado:'completo',dias:5,apartados:[],tarjetas:31,tam:'6,8 TB',clips:1204,fecha:'02/11/2026'}];
 function pintarInicio(){
-  $('listaP').innerHTML=PROYECTOS.map((p,i)=>{
+  $('listaP').innerHTML=PROYECTOS.map((p0,i)=>{
+    const st=STATS[p0.nombre];
+    const p=st?{...p0,estado:p0.estado==='completo'?'completo':'curso',dia:Math.min(st.dia,p0.dias),tarjetas:st.tarjetas,tam:fmt(st.bytes),clips:st.clips,
+      alertas:st.errores?st.errores:undefined,fecha:'Última copia: '+new Date(st.ultima).toLocaleString('es',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}:p0;
     const cur=p.estado!=='completo';
     const chip=p.estado==='curso'?`● Día ${p.dia} de ${p.dias} en curso`:p.estado==='nuevo'?`● Nuevo · ${p.dias} ${p.dias>1?'días':'día'}`:`✓ Completo · ${p.dias} días`;
     const al=p.alertas===undefined?'':`<span><b class="${p.alertas?'w':'g'}">${p.alertas}</b> ${p.alertas===1?(p.aceptadas?'alerta aceptada':'alerta'):(p.aceptadas?'alertas aceptadas':'alertas')}</span>`;
@@ -619,7 +661,7 @@ function borrar(i){const p=PROYECTOS[i];
 function pintarDiscosInicio(){
   $('iniDiscos').innerHTML=DISCOS.length?DISCOS.map(d=>`<div class="dfila"><span>${esc(d.nombre)}</span><span style="color:var(--mut)">${fmt(d.libre)} libres</span></div>`).join('')
     :'<div style="font-size:13px;color:var(--mut)">No hay discos externos conectados</div>'}
-function abrir(i){PROY=PROYECTOS[i];DIA=PROY.dia?PROY.dia-1:0;ir('copia')}
+function abrir(i){if(!activo()&&PROY!==PROYECTOS[i]){O=[];DET={};FORZ={}}PROY=PROYECTOS[i];const st=STATS[PROY.nombre];DIA=st?Math.min(st.dia,PROY.dias)-1:PROY.dia?PROY.dia-1:0;discosProyecto();ir('copia');if(modoP())redetectar()}
 
 // ---------- 2 · Nuevo proyecto
 const CAMARAS=['ARRI Alexa Mini LF','ARRI Alexa Mini','ARRI Alexa 35','RED V-Raptor','RED Komodo','Sony FX6','Sony FX3','Sony Venice 2','Canon C70','Blackmagic URSA','Sound Devices MixPre-10','Sound Devices 833','Zoom F8n'];
@@ -632,7 +674,7 @@ function nuevo(){
   NP={nombre:'',fechas:f,orden:'adt',fmt:'DIA_',c1:'',c2:[],
     apartados:[{nombre:'TVC',audio:false,camaras:['ARRI Alexa Mini LF','ARRI Alexa Mini']},{nombre:'DIGITAL',audio:false,camaras:['Sony FX6']},{nombre:'AUDIO',audio:true,camaras:['Sound Devices MixPre-10']}],
     extras:[{nombre:'REPORTES',hijos:['ALERTAS_CAMARA'],fijo:true}]};
-  ED=null;$('npNombre').value='';$('npNombre').classList.remove('mal');$('npOrden').value='adt';$('npFmt').value='DIA_';
+  ED=null;TPLV=false;$('npNombre').value='';$('npNombre').classList.remove('mal');$('npOrden').value='adt';$('npFmt').value='DIA_';
   ir('nuevo');pintarNuevo();setTimeout(()=>$('npNombre').focus(),50);
 }
 function cambiaNombre(el){const p=el.selectionStart,v=el.value.toUpperCase().replace(/\s/g,'_').replace(/[\/\\:*?"<>|]/g,'');if(v!==el.value){el.value=v;el.setSelectionRange(p,p)}NP.nombre=v;el.classList.remove('mal');pintarArbol()}
@@ -690,6 +732,7 @@ function edOk(){
   else if(k==='exn'&&v)NP.extras.push({nombre:v,hijos:[]});
   else if(k.startsWith('ex:')&&v)NP.extras[+k.slice(3)].nombre=v;
   else if(k.startsWith('exh:')&&v)NP.extras[+k.slice(4)].hijos[0]=v;
+  else if(k==='tpl'&&raw){TPLS[raw]=JSON.parse(JSON.stringify({orden:NP.orden,fmt:NP.fmt,apartados:NP.apartados,extras:NP.extras}));api('/config',{plantillas:TPLS});aviso(`Plantilla “${raw}” guardada`)}
   pintarAps();pintarArbol();
 }
 const IC_CARPETA='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--mut)" stroke-width="2" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 6h6l2 2h10v11H3z"/></svg>';
@@ -698,7 +741,20 @@ function nodo(nivel,txt,cls,clave,ren,quit){
   if(clave&&ED===clave)return `<div class="fol" style="padding-left:${pad}px">${IC_CARPETA}${campoEd(clave,txt.replace(/\/$/,''))}</div>`;
   return `<div class="fol" style="padding-left:${pad}px">${IC_CARPETA}<span class="nm ${cls}">${esc(txt)}</span>${ren?`<button class="ic" aria-label="Renombrar ${esc(txt)}" onclick="${ren}">✎</button>`:''}${quit?`<button class="ic" aria-label="Quitar ${esc(txt)}" onclick="${quit}">✕</button>`:''}</div>`;
 }
+let TPLS={},TPLV=false;
+function pintarTpl(){
+  const el=$('npTpl');
+  if(ED==='tpl'){el.innerHTML=`<div class="fol">${campoEd('tpl','','Nombre de la plantilla (Ej.: Comercial 3 apartados)')}</div>`;return}
+  if(!TPLV){el.innerHTML='';return}
+  const n=Object.keys(TPLS);
+  el.innerHTML=n.length?n.map(k=>`<div class="fol"><button class="enlace" style="flex:1;font-size:13px" onclick='aplicarTpl(${JSON.stringify(k)})'>${esc(k)}</button><span class="mono" style="font-size:11px;color:var(--mut)">${esc(TPLS[k].apartados.map(a=>a.nombre).join(' · '))}</span><button class="ic" aria-label="Borrar plantilla ${esc(k)}" onclick='borrarTpl(${JSON.stringify(k)})'>✕</button></div>`).join('')
+    :'<div style="font-size:12px;color:var(--mut);padding:4px 6px">Todavía no hay plantillas. Arma una estructura y toca “Guardar como plantilla”.</div>';
+}
+function aplicarTpl(k){const t=JSON.parse(JSON.stringify(TPLS[k]));NP.orden=t.orden;NP.fmt=t.fmt;NP.apartados=t.apartados;NP.extras=t.extras;
+  $('npOrden').value=t.orden;$('npFmt').value=t.fmt;TPLV=false;pintarNuevo();aviso(`Plantilla “${k}” aplicada`)}
+function borrarTpl(k){if(!confirm(`¿Borrar la plantilla “${k}”?`))return;delete TPLS[k];api('/config',{plantillas:TPLS});pintarTpl()}
 function pintarArbol(){
+  pintarTpl();
   const dl=NP.fechas.map((_,i)=>nomDia(i));
   const resumen=l=>l.length>4?`${l.slice(0,3).join(' · ')} … ${l[l.length-1]}`:l.join(' · ');
   let h=nodo(0,(NP.nombre||'PROYECTO')+'/','raiz','',"$('npNombre').focus()");
@@ -723,9 +779,10 @@ async function crear(){
     msg=`Proyecto creado · carpetas listas en ${r.discos.join(', ')}`+(r.errores.length?` · Falló: ${r.errores.join(' · ')}`:'');
   }
   const nomD=r=>{const d=DISCOS.find(x=>norm(x.ruta)===r);return d?d.nombre:nombre(r)};
-  PROY={nombre:NP.nombre,estado:'nuevo',dia:1,dias:NP.fechas.length,fechas:[...NP.fechas],apartados:NP.apartados.map(a=>a.camaras.length?`${a.nombre} · ${a.camaras.join(', ')}`:a.nombre),
+  PROY={nombre:NP.nombre,estado:'nuevo',dia:1,dias:NP.fechas.length,fechas:[...NP.fechas],orden:NP.orden,fmt:NP.fmt,rutas:dsk,
+    apartadosDef:JSON.parse(JSON.stringify(NP.apartados)),extras:JSON.parse(JSON.stringify(NP.extras)),apartados:NP.apartados.map(a=>a.camaras.length?`${a.nombre} · ${a.camaras.join(', ')}`:a.nombre),
     discos:dsk.map(nomD),tarjetas:0,tam:'0 GB',clips:0,alertas:0,fecha:'Creado '+new Date().toLocaleDateString('es')};
-  PROYECTOS.unshift(PROY);guardarP();DIA=0;ir('copia');aviso(msg);
+  PROYECTOS.unshift(PROY);guardarP();DIA=0;if(!activo()){O=[];DET={};FORZ={}}discosProyecto();ir('copia');aviso(msg);
 }
 
 // ---------- 4 · Alertas (ejemplo)
@@ -770,7 +827,7 @@ function pintarReporte(){
   $('rTablas').innerHTML=`<div class="tabla"><h3>${ap} · ${d} · ${t}<small>${audio?'Sound Devices MixPre-10':ap==='TVC'?'ARRI Alexa Mini LF':'Sony FX6'} · ${n} ${audio?'archivos':'clips'} · datos de ejemplo</small></h3><table><thead><tr>${cab}</tr></thead><tbody>${filas}</tbody></table></div>`;
 }
 
-(async()=>{try{const c=await api('/config');tema(c.tema||'oscuro');if(Array.isArray(c.proyectos))PROYECTOS=c.proyectos}catch(_){tema('oscuro')}
+(async()=>{try{const c=await api('/config');tema(c.tema||'oscuro');if(Array.isArray(c.proyectos))PROYECTOS=c.proyectos;if(c.plantillas&&typeof c.plantillas==='object')TPLS=c.plantillas}catch(_){tema('oscuro')}
   await cargarDiscos();await tick();ir(activo()?'copia':'inicio');setInterval(tick,600);setInterval(cargarDiscos,4000)})();
 </script>
 </body>

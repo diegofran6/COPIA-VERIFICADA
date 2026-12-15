@@ -6,6 +6,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -141,7 +142,7 @@ def nombre_volumen(ruta):
     return os.path.basename(r) or r or "/"
 
 
-def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf):
+def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, proyecto=None):
     try:
         CANCELAR.clear()
         ACTIVIDAD.clear()
@@ -217,7 +218,10 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf):
             actual[0] = i
             info_o[i]["estado"] = "copiando"
             arch, tamanos = listas[i]
-            bases = [os.path.join(d, nombres[i]) if subcarpeta else d for d in destinos]
+            if rutas:
+                bases = [os.path.join(d, *rutas[i]["ruta_rel"].split("/")) for d in destinos]
+            else:
+                bases = [os.path.join(d, nombres[i]) if subcarpeta else d for d in destinos]
             resultados = []
             for rel in arch:
                 src = os.path.join(o, rel)
@@ -310,13 +314,39 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf):
                     "origenes": [{"nombre": p["nombre"], "ruta": p["ruta"], "archivos": p["archivos"],
                                   "resultados": p["resultados"], "base_medios": p["bases"][0]} for p in por_origen],
                 }
-                salidas = [os.path.join(d, f"_Reporte_copia_{sello}.pdf") for d in destinos]
+                if proyecto:
+                    salidas = []
+                    for d in destinos:
+                        carp = os.path.join(d, proyecto["nombre"], "REPORTES")
+                        os.makedirs(carp, exist_ok=True)
+                        salidas.append(os.path.join(carp, f"_Reporte_{proyecto.get('dia_txt', 'DIA')}_{sello}.pdf"))
+                else:
+                    salidas = [os.path.join(d, f"_Reporte_copia_{sello}.pdf") for d in destinos]
                 pdfs = reporte.generar_pdf(datos, salidas, lambda t: set_e(mensaje=t))
             except Exception as ex:  # noqa: BLE001
                 errores_pdf = f"No se pudo crear el PDF: {ex}"
                 log.exception(errores_pdf)
                 set_e(mensaje=errores_pdf)
                 actividad("Reporte PDF", "no se pudo crear", False)
+
+        if proyecto and rutas:
+            try:
+                reg = leer_registro(proyecto["nombre"])
+                ahora = datetime.now().isoformat(timespec="seconds")
+                for i, po in enumerate(por_origen):
+                    m = rutas[i]
+                    reg["copias"] = [c for c in reg["copias"] if c.get("ruta_rel") != m["ruta_rel"]]
+                    reg["copias"].append({
+                        "fecha": ahora, "dia": int(proyecto.get("dia", 0)), "apartado": m.get("apartado"),
+                        "carpeta": m.get("carpeta"), "ruta_rel": m["ruta_rel"], "origen": po["nombre"],
+                        "marca": m.get("marca", ""), "modelo": m.get("modelo"),
+                        "archivos": len(po["archivos"]), "bytes": sum(t for _, t in po["archivos"]),
+                        "clips": sum(1 for r, _ in po["archivos"] if os.path.splitext(r)[1].lower() in MEDIOS),
+                        "errores": sum(1 for e in errores if e.startswith(po["nombre"] + "/")),
+                        "destinos": [x["nombre"] for x in info_d]})
+                guardar_registro(proyecto["nombre"], reg)
+            except Exception:  # noqa: BLE001
+                log.exception("No se pudo guardar el registro del proyecto")
 
         if errores:
             msg = f"Terminó con {len(errores)} error(es). NO formatees los orígenes."
@@ -424,6 +454,128 @@ def discos():
     return out
 
 
+# ------------------------------------------------------------------ proyectos
+MEDIOS = {".mxf", ".mov", ".mp4", ".ari", ".r3d", ".braw", ".crm", ".mts", ".wav", ".bwf"}
+RE_TARJETA = re.compile(r"^TARJETA_(\d+)$")
+
+
+def dir_registros():
+    d = os.path.join(os.path.dirname(CONFIG), "proyectos")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def archivo_registro(nombre):
+    seguro = re.sub(r"[^A-Za-z0-9_.-]", "_", str(nombre))[:120] or "PROYECTO"
+    return os.path.join(dir_registros(), seguro + ".json")
+
+
+def leer_registro(nombre):
+    try:
+        with open(archivo_registro(nombre), encoding="utf-8") as f:
+            r = json.load(f)
+            r.setdefault("copias", [])
+            return r
+    except (OSError, ValueError):
+        return {"nombre": nombre, "copias": []}
+
+
+def guardar_registro(nombre, reg):
+    tmp = archivo_registro(nombre) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(reg, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, archivo_registro(nombre))
+
+
+def stats_proyectos():
+    out = {}
+    for f in os.listdir(dir_registros()):
+        if not f.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(dir_registros(), f), encoding="utf-8") as fh:
+                reg = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        cs = reg.get("copias", [])
+        if not cs:
+            continue
+        out[reg.get("nombre", f[:-5])] = {
+            "tarjetas": len(cs), "bytes": sum(c.get("bytes", 0) for c in cs), "clips": sum(c.get("clips", 0) for c in cs),
+            "errores": sum(c.get("errores", 0) for c in cs), "dia": max(c.get("dia", 0) for c in cs) + 1,
+            "ultima": max(c.get("fecha", "") for c in cs)}
+    return out
+
+
+def muestra_tarjeta(origen):
+    """Primer archivo, uno del medio y el último: sirven para reconocer una tarjeta ya copiada."""
+    arch = listar(origen)
+    elegidos = list(dict.fromkeys([arch[0], arch[len(arch) // 2], arch[-1]])) if arch else []
+    return [(r, os.path.getsize(os.path.join(origen, r))) for r in elegidos], arch
+
+
+def es_misma_tarjeta(carpeta, muestra):
+    """La carpeta ya tiene los primeros archivos de esta tarjeta (copia retomada)."""
+    return bool(muestra) and all(os.path.isfile(os.path.join(carpeta, r)) and os.path.getsize(os.path.join(carpeta, r)) == t
+                                 for r, t in muestra)
+
+
+def detectar_tarjeta(data):
+    import camaras
+    ruta = str(data.get("ruta", ""))
+    proy = data.get("proyecto") or {}
+    dia = int(data.get("dia", 0) or 0)
+    destinos = [d for d in data.get("destinos", []) if os.path.isdir(d)]
+    ocupadas = set(data.get("ocupadas", []))
+    if not os.path.isdir(ruta):
+        return {"error": "La tarjeta no está disponible"}
+    det = camaras.detectar(ruta)
+    aps = proy.get("apartados", [])
+    det["opciones"] = [a["nombre"] for a in aps]
+    forzado = data.get("apartado")
+    idx = camaras.elegir_apartado(det, aps)
+    if forzado in det["opciones"]:
+        ap, det["duda"] = forzado, False
+    elif len(idx) == 1:
+        ap = aps[idx[0]]["nombre"]
+        det["duda"] = det["confianza"] == "baja"
+    else:
+        ap, det["duda"] = None, True
+        if len(idx) > 1:
+            det["motivo"] = f"{det['marca']} puede ir en " + " o ".join(aps[i]["nombre"] for i in idx)
+        elif det["marca"] and aps:
+            det["motivo"] = f"{det['marca']}{' ' + det['modelo'] if det.get('modelo') else ''} no está en ningún apartado"
+    det["apartado"] = ap
+    if not ap or not proy.get("nombre"):
+        return det
+    muestra, _ = muestra_tarjeta(ruta)
+    padre = camaras.ruta_tarjeta(proy, ap, dia, "").rstrip("/")
+    existentes = set()
+    for d in destinos:
+        try:
+            existentes |= {n for n in os.listdir(os.path.join(d, *padre.split("/")))
+                           if os.path.isdir(os.path.join(d, *padre.split("/"), n))}
+        except OSError:
+            pass
+    # ¿ya está copiada (o a medias) en alguna carpeta de este día?
+    for n in sorted(existentes):
+        if any(es_misma_tarjeta(os.path.join(d, *padre.split("/"), n), muestra) for d in destinos):
+            det.update(carpeta=n, ruta_rel=f"{padre}/{n}", ya_existe=True)
+            return det
+    usados = existentes | {o.rsplit("/", 1)[-1] for o in ocupadas if o.startswith(padre + "/")}
+    if det["marca"] in ("ARRI", "RED") and not det.get("rollo"):
+        det["rollo"] = re.sub(r"[^A-Za-z0-9_-]", "_", os.path.basename(os.path.normpath(ruta))).upper() or None
+    if det.get("rollo") and det["marca"] in ("ARRI", "RED"):
+        carpeta, k = det["rollo"], 2
+        while carpeta in usados:
+            carpeta, k = f"{det['rollo']}_{k}", k + 1
+    else:
+        nums = [int(m.group(1)) for m in (RE_TARJETA.match(n) for n in usados) if m]
+        carpeta = f"TARJETA_{(max(nums) if nums else 0) + 1:02d}"
+    det.update(carpeta=carpeta, ruta_rel=f"{padre}/{carpeta}", ya_existe=False)
+    return det
+
+
 def crear_carpetas(rutas_discos, carpetas):
     """Crea la estructura del proyecto en cada disco elegido. Solo en discos conectados y rutas relativas limpias."""
     validos = {os.path.normpath(d["ruta"]) for d in discos()}
@@ -499,6 +651,8 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/estado":
             with LOCK:
                 self._json(dict(E))
+        elif self.path == "/proyectos_stats":
+            self._json(stats_proyectos())
         elif self.path == "/discos":
             self._json(discos())
         elif self.path == "/config":
@@ -527,6 +681,12 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/elegir":
             rutas = elegir_carpeta(data.get("prompt", "Elige una carpeta"), data.get("varias", False))
             self._json({"rutas": rutas})
+        elif self.path == "/detectar":
+            try:
+                self._json(detectar_tarjeta(data))
+            except Exception as ex:  # noqa: BLE001
+                log.exception("Detección de cámara")
+                self._json({"error": str(ex)})
         elif self.path == "/crear_carpetas":
             self._json(crear_carpetas(data.get("discos", []), data.get("carpetas", [])))
         elif self.path == "/info":
@@ -548,8 +708,13 @@ class H(BaseHTTPRequestHandler):
             log.info(f"Iniciar copia · orígenes: {os_} · destinos: {ds} · verificar: {data.get('verificar', True)} "
                      f"· PDF: {data.get('pdf', True)}")
             set_e(estado="escaneando", mensaje="Preparando…")
+            rutas = data.get("rutas") or None
+            if rutas and (len(rutas) != len(os_) or any(".." in str(r.get("ruta_rel", "")).split("/") or
+                                                         not r.get("ruta_rel") for r in rutas)):
+                return self._json({"ok": False, "error": "Las carpetas del proyecto no son válidas"})
             threading.Thread(target=trabajo, args=(os_, ds, data.get("verificar", True), data.get("subcarpeta", True),
-                                                   data.get("pdf", True)), daemon=True).start()
+                                                   data.get("pdf", True), rutas, data.get("proyecto") or None),
+                             daemon=True).start()
             self._json({"ok": True})
         elif self.path == "/reiniciar":
             if E["estado"] not in ("escaneando", "copiando", "reporte"):
