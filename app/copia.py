@@ -3,6 +3,7 @@
 y reporte PDF (resumen, miniaturas de imágenes, 3 frames por video)."""
 
 import csv
+import errno
 import hashlib
 import json
 import os
@@ -34,7 +35,8 @@ CONFIG = app_info.CONFIG
 E = {"estado": "listo", "mensaje": "", "archivo": "", "total_archivos": 0, "archivos_hechos": 0,
      "total_bytes": 0, "trabajo_total": 0, "trabajo_hecho": 0, "copiado": 0, "velocidad": 0, "restante": 0,
      "duracion": 0, "origenes": [], "destinos": [], "errores": [], "actividad": [], "reportes": [], "pdfs": [],
-     "verificar": True}
+     "verificar": True, "etapas": False, "etapa": 1, "pausa": "",
+     "e1": {"estado": "espera", "hecho": 0, "total": 0}, "e2": {"estado": "no", "hecho": 0, "total": 0}}
 LOCK = threading.Lock()
 CANCELAR = threading.Event()
 ULTIMO_PING = [time.time()]
@@ -142,6 +144,84 @@ def nombre_volumen(ruta):
     return os.path.basename(r) or r or "/"
 
 
+# ------------------------------------------------------------------ copia en dos etapas
+EN_CURSO = ("escaneando", "copiando", "pausado", "reporte")
+
+
+def raiz_de(ruta):
+    """Punto de montaje del disco que contiene la ruta (/Volumes/X, E:\\ o /)."""
+    r = os.path.abspath(ruta)
+    while not os.path.ismount(r):
+        padre = os.path.dirname(r)
+        if padre == r:
+            break
+        r = padre
+    return r
+
+
+def archivo_pendiente():
+    return os.path.join(os.path.dirname(CONFIG), "copia_pendiente.json")
+
+
+def guardar_pendiente(datos):
+    try:
+        os.makedirs(os.path.dirname(archivo_pendiente()), exist_ok=True)
+        with open(archivo_pendiente(), "w", encoding="utf-8") as f:
+            json.dump(datos, f, ensure_ascii=False)
+    except OSError:
+        log.exception("No se pudo guardar la copia pendiente")
+
+
+def leer_pendiente():
+    try:
+        with open(archivo_pendiente(), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def borrar_pendiente():
+    try:
+        os.remove(archivo_pendiente())
+    except OSError:
+        pass
+
+
+def esperar_discos(raices, cuales):
+    """Pausa la copia hasta que vuelvan los discos desconectados."""
+    nombres = ", ".join(nombre_volumen(r) for r in cuales)
+    msg = f"{nombres} se desconectó · copia en pausa. Reconéctalo y sigue sola desde el último archivo verificado."
+    log.warning(msg)
+    actividad(nombres, "desconectado · en pausa", False)
+    notificar(app_info.NOMBRE, f"{nombres} se desconectó. La copia está en pausa.")
+    set_e(estado="pausado", pausa=msg)
+    while True:
+        if CANCELAR.is_set():
+            raise Cancelado()
+        if all(os.path.isdir(r) for r in raices):
+            time.sleep(3)  # que el sistema termine de montarlo
+            if all(os.path.isdir(r) for r in raices):
+                break
+        time.sleep(1.5)
+    actividad(nombres, "volvió · sigo copiando", True)
+    set_e(estado="copiando", pausa="")
+
+
+def con_pausa(raices, accion, al_reintentar):
+    """Ejecuta accion(); si falla porque un disco desapareció, espera y la repite."""
+    while True:
+        try:
+            return accion()
+        except (Cancelado, KeyboardInterrupt):
+            raise
+        except OSError:
+            caidos = [r for r in raices if not os.path.isdir(r)]
+            if not caidos:
+                raise
+            al_reintentar()
+            esperar_discos(raices, caidos)
+
+
 def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, proyecto=None):
     try:
         CANCELAR.clear()
@@ -150,44 +230,56 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
         destinos = [os.path.abspath(d.rstrip("/") or "/") for d in destinos]
         for o in origenes:
             if not os.path.isdir(o):
-                raise ValueError(f"El origen no existe: {o}")
+                raise ValueError(f"El origen no está conectado: {o}")
             if o == "/":
                 raise ValueError("No se puede usar el disco del sistema completo como origen.")
             for d in destinos:
                 if os.path.commonpath([o, d]) == o:
                     raise ValueError(f"El destino no puede estar dentro del origen:\n{d}")
-                if os.path.commonpath([o, d]) == d and o != d:
-                    pass  # origen dentro del destino: permitido
                 if o == d:
                     raise ValueError(f"Un disco no puede ser origen y destino a la vez:\n{o}")
+        for d in destinos:
+            if not os.path.isdir(raiz_de(d)):
+                raise ValueError(f"El destino no está conectado: {d}")
 
-        # nombres de carpeta únicos por origen
+        # Dos etapas: con proyecto y más de un disco, la Copia 1 (SSD) primero y de ahí los respaldos
+        etapas = bool(proyecto and rutas and len(destinos) > 1)
+        d1 = [0] if etapas else list(range(len(destinos)))
+        d2 = list(range(1, len(destinos))) if etapas else []
+        guardar_pendiente({"origenes": origenes, "destinos": destinos, "verificar": verificar, "subcarpeta": subcarpeta,
+                           "pdf": hacer_pdf, "rutas": rutas, "proyecto": proyecto,
+                           "fecha": datetime.now().isoformat(timespec="seconds")})
+
         nombres, usados = [], {}
         for o in origenes:
             n = nombre_volumen(o)
             usados[n] = usados.get(n, 0) + 1
             nombres.append(n if usados[n] == 1 else f"{n}_{usados[n]}")
-        if not subcarpeta and len(origenes) > 1:
-            pass  # se mezclan en la raíz del destino
 
         info_o = [{"nombre": n, "ruta": o, "archivos": 0, "bytes": 0, "hecho": 0, "trabajo": 0, "estado": "escaneando"}
                   for n, o in zip(nombres, origenes)]
-        info_d = [{"nombre": nombre_volumen(d), "ruta": d} for d in destinos]
+        info_d = [{"nombre": nombre_volumen(d), "ruta": d, "etapa": (2 if j in d2 else 1)} for j, d in enumerate(destinos)]
+        e1 = {"estado": "espera", "hecho": 0, "total": 0}
+        e2 = {"estado": "espera" if etapas else "no", "hecho": 0, "total": 0}
         set_e(estado="escaneando", mensaje="Escaneando orígenes…", errores=[], reportes=[], pdfs=[], archivo="",
-              trabajo_hecho=0, copiado=0, archivos_hechos=0, velocidad=0, restante=0, duracion=0,
-              origenes=info_o, destinos=info_d, actividad=[], verificar=verificar)
+              trabajo_hecho=0, copiado=0, archivos_hechos=0, velocidad=0, restante=0, duracion=0, pausa="",
+              origenes=info_o, destinos=info_d, actividad=[], verificar=verificar, etapas=etapas, etapa=1,
+              e1=dict(e1), e2=dict(e2))
 
         listas = []
         for i, o in enumerate(origenes):
             arch = listar(o)
             tam = {r: os.path.getsize(os.path.join(o, r)) for r in arch}
             listas.append((arch, tam))
-            info_o[i].update(archivos=len(arch), bytes=sum(tam.values()),
-                             trabajo=sum(tam.values()) * (1 + (len(destinos) if verificar else 0)), estado="espera")
+            tb_i = sum(tam.values())
+            info_o[i].update(archivos=len(arch), bytes=tb_i, trabajo=tb_i * (1 + (len(d1) if verificar else 0)),
+                             estado="espera")
             set_e(origenes=[dict(x) for x in info_o])
         tb = sum(x["bytes"] for x in info_o)
         ta = sum(x["archivos"] for x in info_o)
-        trabajo_total = sum(x["trabajo"] for x in info_o)
+        e1["total"] = tb * (1 + (len(d1) if verificar else 0))
+        e2["total"] = tb * (1 + (len(d2) if verificar else 0)) if etapas else 0
+        trabajo_total = e1["total"] + e2["total"]
 
         for d, inf in zip(destinos, info_d):
             os.makedirs(d, exist_ok=True)
@@ -196,137 +288,217 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
             if u.free < tb:
                 raise ValueError(f"No hay espacio en {inf['nombre']}\nLibre: {legible(u.free)} · Necesario: {legible(tb)}")
 
+        if rutas:
+            bases = [[os.path.join(d, *rutas[i]["ruta_rel"].split("/")) for d in destinos] for i in range(len(origenes))]
+        else:
+            bases = [[os.path.join(d, nombres[i]) if subcarpeta else d for d in destinos] for i in range(len(origenes))]
+        raices_d = [raiz_de(d) for d in destinos]
+
         inicio = time.time()
+        e1["estado"] = "act"
         set_e(estado="copiando", mensaje="", total_archivos=ta, total_bytes=tb, trabajo_total=trabajo_total,
-              destinos=[dict(x) for x in info_d])
-        hechos = [0, 0]  # trabajo, bytes copiados
+              destinos=[dict(x) for x in info_d], e1=dict(e1))
+        hechos = [0, 0]            # trabajo, bytes copiados
+        archivo_actual = [0]       # trabajo contado del archivo en curso (se descuenta si se reintenta)
+        etapa_actual = [e1]
         actual = [0]
 
         def prog(n, copia=False):
             hechos[0] += n
-            if copia:
+            archivo_actual[0] += n
+            etapa_actual[0]["hecho"] += n
+            if copia and etapa_actual[0] is e1:   # "copiado" = lo leído de las tarjetas
                 hechos[1] += n
-            info_o[actual[0]]["hecho"] += n
+            if etapa_actual[0] is e1:
+                info_o[actual[0]]["hecho"] += n
             t = time.time() - inicio
             vel = hechos[0] / t if t > 0 else 0
             rest = (trabajo_total - hechos[0]) / vel if vel > 0 else 0
             set_e(trabajo_hecho=hechos[0], copiado=hechos[1], velocidad=vel, restante=rest,
-                  origenes=[dict(x) for x in info_o])
+                  origenes=[dict(x) for x in info_o], e1=dict(e1), e2=dict(e2))
 
-        errores, n_hechos, por_origen = [], 0, []
-        for i, o in enumerate(origenes):
-            actual[0] = i
-            info_o[i]["estado"] = "copiando"
-            arch, tamanos = listas[i]
-            if rutas:
-                bases = [os.path.join(d, *rutas[i]["ruta_rel"].split("/")) for d in destinos]
+        def deshacer_archivo():
+            n = archivo_actual[0]
+            hechos[0] -= n
+            etapa_actual[0]["hecho"] -= n
+            if etapa_actual[0] is e1:
+                info_o[actual[0]]["hecho"] -= n
+            archivo_actual[0] = 0
+
+        def procesar(src, dsts, idx, ck_esperado, raices):
+            """Copia src a los destinos idx y verifica. Devuelve (checksum, {idx: estado})."""
+            # Nunca escribir si un disco no está montado: en Mac se crearía la carpeta en el disco interno
+            if any(not os.path.isdir(r) for r in raices):
+                raise OSError(errno.ENOENT, "disco desconectado")
+            est = {j: "" for j in idx}
+            pend = []
+            for j in idx:
+                dst = dsts[j]
+                if (os.path.exists(dst) and os.path.getsize(dst) == os.path.getsize(src)
+                        and abs(os.path.getmtime(dst) - os.path.getmtime(src)) < 2):
+                    est[j] = "YA EXISTIA"
+                else:
+                    pend.append(j)
+            tam = os.path.getsize(src)
+            ck = ""
+            if pend:
+                ck = copiar(src, [dsts[j] for j in pend], prog)
+                for j in pend:
+                    est[j] = "COPIADO"
             else:
-                bases = [os.path.join(d, nombres[i]) if subcarpeta else d for d in destinos]
-            resultados = []
-            for rel in arch:
-                src = os.path.join(o, rel)
-                tam = tamanos[rel]
-                dsts = [os.path.join(b, rel) for b in bases]
-                est = [""] * len(destinos)
-                set_e(archivo=f"{nombres[i]}/{rel}", archivos_hechos=n_hechos)
-                actividad(os.path.basename(rel), "copiando")
-                pend = []
-                for j, dst in enumerate(dsts):
-                    if (os.path.exists(dst) and os.path.getsize(dst) == tam
-                            and abs(os.path.getmtime(dst) - os.path.getmtime(src)) < 2):
-                        est[j] = "YA EXISTIA"
+                prog(tam, copia=True)
+            if verificar or ck_esperado:
+                if not ck:
+                    ck = hash_archivo(src, lambda n: None)
+                if ck_esperado and ck != ck_esperado:
+                    raise ValueError("el archivo en la Copia 1 ya no coincide con el de la tarjeta")
+                for j in idx:
+                    if not verificar:
+                        continue
+                    if hash_archivo(dsts[j], prog) == ck:
+                        est[j] += " OK"
                     else:
-                        pend.append(j)
-                ck = ""
-                try:
-                    if pend:
-                        ck = copiar(src, [dsts[j] for j in pend], prog)
-                        for j in pend:
-                            est[j] = "COPIADO"
-                    else:
-                        prog(tam, copia=True)
-                    if verificar:
-                        if not ck:
-                            ck = hash_archivo(src, lambda n: None)
-                        for j, dst in enumerate(dsts):
-                            if hash_archivo(dst, prog) == ck:
-                                est[j] += " OK"
-                            else:
-                                est[j] = "ERROR DE CHECKSUM"
-                                errores.append(f"{nombres[i]}/{rel} → {info_d[j]['nombre']}: checksum no coincide")
+                        est[j] = "ERROR DE CHECKSUM"
+            return ck, est
+
+        errores, n_hechos = [], 0
+        resultados = [dict() for _ in origenes]   # rel -> [tam, ck, [estado por destino]]
+
+        def correr_etapa(num, idx, fuente_de):
+            nonlocal n_hechos
+            for i, o in enumerate(origenes):
+                actual[0] = i
+                arch, tamanos = listas[i]
+                fuente = fuente_de(i)
+                if num == 1:
+                    info_o[i]["estado"] = "copiando"
+                set_e(origenes=[dict(x) for x in info_o], etapa=num)
+                raices = [raiz_de(fuente)] + [raices_d[j] for j in idx]
+                for rel in arch:
+                    src = os.path.join(fuente, rel)
+                    dsts = [os.path.join(b, rel) for b in bases[i]]
+                    fila = resultados[i].setdefault(rel, [tamanos[rel], "", [""] * len(destinos)])
+                    etiqueta = f"{nombres[i]}/{rel}"
+                    set_e(archivo=(f"Etapa 2 · " if num == 2 else "") + etiqueta, archivos_hechos=n_hechos)
+                    actividad(os.path.basename(rel), "respaldando" if num == 2 else "copiando")
+                    archivo_actual[0] = 0
+                    try:
+                        ck, est = con_pausa(raices, lambda: procesar(src, dsts, idx, fila[1] if num == 2 else "", raices),
+                                            deshacer_archivo)
+                        fila[1] = ck or fila[1]
+                        for j, s in est.items():
+                            fila[2][j] = s
+                            if "ERROR" in s:
+                                errores.append(f"{etiqueta} → {info_d[j]['nombre']}: checksum no coincide")
                                 log.error(errores[-1])
-                except Cancelado:
-                    raise
-                except Exception as ex:  # noqa: BLE001
-                    errores.append(f"{nombres[i]}/{rel}: {ex}")
-                    log.exception(errores[-1])
-                    est = [s if s and "ERROR" not in s else f"ERROR: {ex}" for s in est]
-                bien = not any("ERROR" in s for s in est)
-                ACTIVIDAD.popleft()
-                actividad(os.path.basename(rel),
-                          (f"{len(destinos)}/{len(destinos)} verificado" if verificar else "copiado") if bien else "ERROR",
-                          bien)
-                resultados.append((rel, tam, ck, est))
-                n_hechos += 1
-                set_e(errores=list(errores), archivos_hechos=n_hechos)
-            info_o[i]["estado"] = "ok" if not any(e.startswith(nombres[i] + "/") for e in errores) else "error"
-            info_o[i]["hecho"] = info_o[i]["trabajo"]
-            set_e(origenes=[dict(x) for x in info_o])
-            por_origen.append({"nombre": nombres[i], "ruta": o, "bases": bases, "resultados": resultados,
-                               "archivos": [(r, tamanos[r]) for r in arch]})
+                    except Cancelado:
+                        raise
+                    except Exception as ex:  # noqa: BLE001
+                        errores.append(f"{etiqueta}: {ex}")
+                        log.exception(errores[-1])
+                        for j in idx:
+                            if "OK" not in fila[2][j]:
+                                fila[2][j] = f"ERROR: {ex}"
+                    bien = not any("ERROR" in fila[2][j] for j in idx)
+                    if ACTIVIDAD:
+                        ACTIVIDAD.popleft()
+                    hecho_txt = (f"{len(idx)}/{len(idx)} verificado" if verificar else "copiado")
+                    actividad(os.path.basename(rel), ((f"respaldo {hecho_txt}" if num == 2 else hecho_txt) if bien else "ERROR"),
+                              bien)
+                    if num == len([1] + ([2] if etapas else [])):
+                        n_hechos += 1
+                    set_e(errores=list(errores), archivos_hechos=n_hechos)
+                if num == 1:
+                    info_o[i]["estado"] = "ok" if not any(e.startswith(nombres[i] + "/") for e in errores) else "error"
+                    info_o[i]["hecho"] = info_o[i]["trabajo"]
+                    set_e(origenes=[dict(x) for x in info_o])
+
+        # ---- Etapa 1: tarjeta → Copia 1 (o a todos los destinos si no hay etapas)
+        correr_etapa(1, d1, lambda i: origenes[i])
+        err1 = len(errores)
+        e1.update(estado="error" if err1 else "ok", hecho=e1["total"])
+        set_e(e1=dict(e1))
+
+        # ---- Etapa 2: Copia 1 → respaldos, solo si la Etapa 1 salió limpia
+        if etapas:
+            if err1:
+                e2["estado"] = "pausa"
+                actividad("Etapa 2", "en pausa: la Etapa 1 tuvo errores", False)
+            else:
+                e2["estado"] = "act"
+                etapa_actual[0] = e2
+                set_e(e2=dict(e2), etapa=2)
+                actividad("Etapa 2", "Copia 1 → respaldos", None)
+                correr_etapa(2, d2, lambda i: bases[i][0])
+                e2.update(estado="error" if len(errores) > err1 else "ok", hecho=e2["total"])
+            set_e(e2=dict(e2))
 
         dur = time.time() - inicio
         sello = datetime.now().strftime("%Y%m%d_%H%M%S")
         fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
         set_e(archivo="", mensaje="Escribiendo reportes…", duracion=dur, restante=0)
+        hechos_d = d1 + (d2 if e2["estado"] in ("ok", "error") else [])
 
-        # CSV + MD5 por origen en cada destino
-        reportes = []
-        for po in por_origen:
-            for j, b in enumerate(po["bases"]):
-                os.makedirs(b, exist_ok=True)
-                rp = os.path.join(b, f"_reporte_{po['nombre']}_{sello}.csv")
-                with open(rp, "w", newline="", encoding="utf-8") as f:
-                    w = csv.writer(f)
-                    w.writerow(["archivo", "bytes", "md5", "estado"])
-                    for rel, tam, ck, est in po["resultados"]:
-                        w.writerow([rel, tam, ck, est[j]])
-                if verificar:
-                    with open(os.path.join(b, f"_checksums_{po['nombre']}_{sello}.md5"), "w", encoding="utf-8") as f:
-                        for rel, _, ck, _ in po["resultados"]:
-                            f.write(f"{ck}  {rel}\n")
-                reportes.append(rp)
+        # CSV + MD5 por origen en cada destino que recibió la copia
+        reportes, por_origen = [], []
+        for i, o in enumerate(origenes):
+            arch, tamanos = listas[i]
+            filas = [(rel, *resultados[i].get(rel, [tamanos[rel], "", [""] * len(destinos)])) for rel in arch]
+            por_origen.append({"nombre": nombres[i], "ruta": o, "bases": bases[i], "archivos": [(r, tamanos[r]) for r in arch],
+                               "resultados": [(rel, t, ck, est) for rel, t, ck, est in filas]})
+            for j in hechos_d:
+                b = bases[i][j]
+                if not os.path.isdir(raices_d[j]):
+                    actividad(info_d[j]["nombre"], "desconectado: sin reporte CSV", False)
+                    continue
+                try:
+                    os.makedirs(b, exist_ok=True)
+                    rp = os.path.join(b, f"_reporte_{nombres[i]}_{sello}.csv")
+                    with open(rp, "w", newline="", encoding="utf-8") as f:
+                        w = csv.writer(f)
+                        w.writerow(["archivo", "bytes", "md5", "estado"])
+                        for rel, t, ck, est in filas:
+                            w.writerow([rel, t, ck, est[j]])
+                    if verificar:
+                        with open(os.path.join(b, f"_checksums_{nombres[i]}_{sello}.md5"), "w", encoding="utf-8") as f:
+                            for rel, _, ck, _ in filas:
+                                f.write(f"{ck}  {rel}\n")
+                    reportes.append(rp)
+                except OSError:
+                    log.exception(f"No se pudo escribir el reporte en {b}")
 
         pdfs = []
         if hacer_pdf:
             set_e(estado="reporte", mensaje="Generando reporte PDF…")
             try:
                 import reporte
-                for d in info_d:
+                for j in hechos_d:
                     try:
-                        d["libre"] = shutil.disk_usage(d["ruta"]).free
+                        info_d[j]["libre"] = shutil.disk_usage(destinos[j]).free
                     except OSError:
                         pass
                 datos = {
                     "fecha": fecha, "verificar": verificar, "errores": errores, "duracion": dur,
                     "velocidad": tb / dur if dur > 0 else 0, "total_archivos": ta, "total_bytes": tb,
-                    "destinos": info_d,
+                    "destinos": [info_d[j] for j in hechos_d],
                     "origenes": [{"nombre": p["nombre"], "ruta": p["ruta"], "archivos": p["archivos"],
-                                  "resultados": p["resultados"], "base_medios": p["bases"][0]} for p in por_origen],
+                                  "resultados": [(r, t, ck, [est[j] for j in hechos_d]) for r, t, ck, est in p["resultados"]],
+                                  "base_medios": p["bases"][0]} for p in por_origen],
                 }
-                if proyecto:
-                    salidas = []
-                    for d in destinos:
+                salidas = []
+                for j in hechos_d:
+                    d = destinos[j]
+                    if not os.path.isdir(raices_d[j]):
+                        continue
+                    if proyecto:
                         carp = os.path.join(d, proyecto["nombre"], "REPORTES")
                         os.makedirs(carp, exist_ok=True)
                         salidas.append(os.path.join(carp, f"_Reporte_{proyecto.get('dia_txt', 'DIA')}_{sello}.pdf"))
-                else:
-                    salidas = [os.path.join(d, f"_Reporte_copia_{sello}.pdf") for d in destinos]
+                    else:
+                        salidas.append(os.path.join(d, f"_Reporte_copia_{sello}.pdf"))
                 pdfs = reporte.generar_pdf(datos, salidas, lambda t: set_e(mensaje=t))
             except Exception as ex:  # noqa: BLE001
-                errores_pdf = f"No se pudo crear el PDF: {ex}"
-                log.exception(errores_pdf)
-                set_e(mensaje=errores_pdf)
+                log.exception(f"No se pudo crear el PDF: {ex}")
                 actividad("Reporte PDF", "no se pudo crear", False)
 
         if proyecto and rutas:
@@ -343,27 +515,38 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
                         "archivos": len(po["archivos"]), "bytes": sum(t for _, t in po["archivos"]),
                         "clips": sum(1 for r, _ in po["archivos"] if os.path.splitext(r)[1].lower() in MEDIOS),
                         "errores": sum(1 for e in errores if e.startswith(po["nombre"] + "/")),
-                        "destinos": [x["nombre"] for x in info_d]})
+                        "destinos": [info_d[j]["nombre"] for j in hechos_d],
+                        "respaldos": e2["estado"]})
                 guardar_registro(proyecto["nombre"], reg)
             except Exception:  # noqa: BLE001
                 log.exception("No se pudo guardar el registro del proyecto")
 
-        if errores:
-            msg = f"Terminó con {len(errores)} error(es). NO formatees los orígenes."
+        n_resp = len(d2)
+        if etapas and err1:
+            msg = (f"La Etapa 1 terminó con {err1} error(es). Los respaldos (Etapa 2) no empezaron: "
+                   "revisa la actividad y vuelve a intentar. NO formatees las tarjetas.")
+        elif errores:
+            msg = f"Terminó con {len(errores)} error(es). NO formatees las tarjetas."
+        elif etapas:
+            msg = (f"Etapas 1 y 2 verificadas: {ta} archivos, {legible(tb)} en la Copia 1 y "
+                   f"{n_resp} respaldo{'s' if n_resp > 1 else ''}. Las tarjetas se pueden liberar.")
         elif verificar:
             msg = f"Todo verificado: {ta} archivos, {legible(tb)}. Los orígenes se pueden liberar."
         else:
             msg = f"Copia completa (sin verificar): {ta} archivos, {legible(tb)}."
+        borrar_pendiente()
         set_e(estado="terminado", mensaje=msg, reportes=reportes, pdfs=pdfs, trabajo_hecho=trabajo_total,
-              archivos_hechos=ta)
+              archivos_hechos=ta, archivo="")
         notificar(app_info.NOMBRE, msg)
         log.info(f"Terminado: {msg}")
     except Cancelado:
         log.info("Copia cancelada")
-        set_e(estado="cancelado", mensaje="Copia cancelada. Si la vuelves a iniciar, retoma donde quedó.", archivo="")
+        borrar_pendiente()
+        set_e(estado="cancelado", mensaje="Copia cancelada. Si la vuelves a iniciar, retoma donde quedó.", archivo="",
+              pausa="")
     except Exception as ex:  # noqa: BLE001
         log.exception("La copia se detuvo por un error")
-        set_e(estado="error", mensaje=str(ex), archivo="")
+        set_e(estado="error", mensaje=str(ex), archivo="", pausa="")
 
 
 # ------------------------------------------------------------------ macOS
@@ -650,7 +833,17 @@ class H(BaseHTTPRequestHandler):
             self.wfile.write(b)
         elif self.path == "/estado":
             with LOCK:
-                self._json(dict(E))
+                e = dict(E)
+            if e["estado"] not in EN_CURSO:
+                p = leer_pendiente()
+                if p:
+                    e["pendiente"] = {"fecha": p.get("fecha", ""), "proyecto": (p.get("proyecto") or {}).get("nombre"),
+                                      "dia_txt": (p.get("proyecto") or {}).get("dia_txt"),
+                                      "origenes": [{"nombre": nombre_volumen(o), "ruta": o, "conectado": os.path.isdir(o)}
+                                                   for o in p.get("origenes", [])],
+                                      "destinos": [{"nombre": nombre_volumen(d), "ruta": d, "conectado": os.path.isdir(raiz_de(d))}
+                                                   for d in p.get("destinos", [])]}
+            self._json(e)
         elif self.path == "/proyectos_stats":
             self._json(stats_proyectos())
         elif self.path == "/discos":
@@ -699,7 +892,7 @@ class H(BaseHTTPRequestHandler):
                     out.append({"ruta": r, "nombre": nombre_volumen(r), "libre": 0, "total": 0})
             self._json(out)
         elif self.path == "/iniciar":
-            if E["estado"] in ("escaneando", "copiando", "reporte"):
+            if E["estado"] in EN_CURSO:
                 return self._json({"ok": False, "error": "Ya hay una copia en curso"})
             os_ = [o.strip() for o in data.get("origenes", []) if o.strip()]
             ds = [d.strip() for d in data.get("destinos", []) if d.strip()]
@@ -707,17 +900,38 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "error": "Elige al menos un origen y un destino"})
             log.info(f"Iniciar copia · orígenes: {os_} · destinos: {ds} · verificar: {data.get('verificar', True)} "
                      f"· PDF: {data.get('pdf', True)}")
-            set_e(estado="escaneando", mensaje="Preparando…")
             rutas = data.get("rutas") or None
             if rutas and (len(rutas) != len(os_) or any(".." in str(r.get("ruta_rel", "")).split("/") or
                                                          not r.get("ruta_rel") for r in rutas)):
                 return self._json({"ok": False, "error": "Las carpetas del proyecto no son válidas"})
+            set_e(estado="escaneando", mensaje="Preparando…")
             threading.Thread(target=trabajo, args=(os_, ds, data.get("verificar", True), data.get("subcarpeta", True),
                                                    data.get("pdf", True), rutas, data.get("proyecto") or None),
                              daemon=True).start()
             self._json({"ok": True})
+        elif self.path == "/retomar":
+            p = leer_pendiente()
+            if E["estado"] in EN_CURSO:
+                return self._json({"ok": False, "error": "Ya hay una copia en curso"})
+            if not p:
+                return self._json({"ok": False, "error": "No hay ninguna copia para retomar"})
+            faltan = [nombre_volumen(o) for o in p["origenes"] if not os.path.isdir(o)]
+            faltan += [nombre_volumen(d) for d in p["destinos"] if not os.path.isdir(raiz_de(d))]
+            if faltan:
+                return self._json({"ok": False, "error": "Conecta primero: " + ", ".join(faltan)})
+            log.info(f"Retomar copia interrumpida del {p.get('fecha')}")
+            set_e(estado="escaneando", mensaje="Retomando…")
+            threading.Thread(target=trabajo, args=(p["origenes"], p["destinos"], p.get("verificar", True),
+                                                   p.get("subcarpeta", True), p.get("pdf", True), p.get("rutas"),
+                                                   p.get("proyecto")), daemon=True).start()
+            self._json({"ok": True, "proyecto": (p.get("proyecto") or {}).get("nombre"),
+                        "dia": (p.get("proyecto") or {}).get("dia")})
+        elif self.path == "/descartar_pendiente":
+            if E["estado"] not in EN_CURSO:
+                borrar_pendiente()
+            self._json({"ok": True})
         elif self.path == "/reiniciar":
-            if E["estado"] not in ("escaneando", "copiando", "reporte"):
+            if E["estado"] not in EN_CURSO:
                 set_e(estado="listo", mensaje="", origenes=[], destinos=[], errores=[], actividad=[], pdfs=[],
                       reportes=[], trabajo_hecho=0, trabajo_total=0, archivos_hechos=0, total_archivos=0)
             self._json({"ok": True})
@@ -748,7 +962,7 @@ class H(BaseHTTPRequestHandler):
 def vigilante():
     while True:
         time.sleep(10)
-        ocupado = E["estado"] in ("escaneando", "copiando", "reporte")
+        ocupado = E["estado"] in EN_CURSO
         if not ocupado and time.time() - ULTIMO_PING[0] > 45:
             os._exit(0)
 
@@ -820,7 +1034,7 @@ def abrir_ventana_nativa(url):
                                            background_color="#F4F6FA" if tema == "claro" else "#0B0F17")
 
         def al_cerrar():
-            if E["estado"] in ("escaneando", "copiando", "reporte"):
+            if E["estado"] in EN_CURSO:
                 return bool(VENTANA[0].create_confirmation_dialog(
                     "Copia en curso", "Hay una copia en curso. ¿Cerrar y cancelarla?"))
             return True

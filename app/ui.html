@@ -194,10 +194,10 @@ input,select{font:inherit}
 .etapas{display:flex;flex-direction:column;gap:12px;width:100%;max-width:250px}
 .et{display:flex;align-items:center;gap:10px;font-size:13px}
 .et .o{width:18px;height:18px;border-radius:50%;border:2px solid var(--line2);flex:none;display:flex;align-items:center;justify-content:center;font-size:10px}
-.et.act .o{border-color:var(--main)}.et.act .o::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--main)}
+.et.cur .o{border-color:var(--main)}.et.cur .o::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--main)}
 .et.ok .o{border-color:var(--ok);color:var(--ok)}
-.et .l{flex:1;color:var(--mut)}.et.act .l,.et.ok .l{color:var(--tx);font-weight:600}
-.et .r{font-size:12px;color:var(--mut);white-space:nowrap}.et.act .r{color:var(--main)}.et.ok .r{color:var(--ok)}
+.et .l{flex:1;color:var(--mut)}.et.cur .l,.et.ok .l{color:var(--tx);font-weight:600}
+.et .r{font-size:12px;color:var(--mut);white-space:nowrap}.et.cur .r{color:var(--main)}.et.ok .r{color:var(--ok)}
 /* alertas */
 .al{display:flex;flex-direction:column;gap:16px;padding:20px 26px;overflow-y:auto}
 .banda{background:color-mix(in srgb,var(--warn) 12%,var(--card));border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:16px;padding:16px 20px;display:flex;align-items:center;gap:16px}
@@ -242,6 +242,10 @@ input,select{font:inherit}
 .det{margin-top:6px;font-size:12px;color:var(--tx2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .det b{color:var(--tx)}.det .mut,.det.mut{color:var(--mut)}.det.err{color:var(--err)}
 .det.duda{color:var(--warn)}.det .sel{font-family:inherit}.det .enlace{font-size:12px}
+.pend{margin:16px 28px 0;background:color-mix(in srgb,var(--warn) 12%,var(--card));border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:14px;font-size:13px}
+.pend b{color:var(--warn)}.pend .bpri,.pend .bsec{padding:8px 14px;font-size:13px}
+.pill.pausa{color:var(--warn);border-color:var(--warn)}
+.actual.warn{color:var(--warn)}
 .aviso{position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);background:var(--card2);color:var(--tx);border:1px solid var(--line2);border-radius:10px;padding:11px 18px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:9}
 .aviso.ver{opacity:1;transform:translate(-50%,0)}
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
@@ -273,6 +277,7 @@ input,select{font:inherit}
   </div>
 </div>
 
+<div class="pend oculto" id="pend" role="status"></div>
 <!-- ========== 1 · INICIO (datos de ejemplo) -->
 <section class="vista ini oculto" id="vInicio">
   <div class="ini-l">
@@ -353,7 +358,7 @@ input,select{font:inherit}
         <circle cx="75" cy="75" r="62" fill="none" stroke="var(--track)" stroke-width="12"/>
         <circle id="anillo" cx="75" cy="75" r="62" fill="none" stroke="var(--main)" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 390" transform="rotate(-90 75 75)" style="transition:stroke-dasharray .4s"/>
         <text id="pct" x="75" y="80" text-anchor="middle" font-size="34" font-weight="700" fill="var(--tx)">—</text>
-        <text x="75" y="100" text-anchor="middle" font-size="10" fill="var(--mut)">ETAPA 1</text>
+        <text id="lblEt" x="75" y="100" text-anchor="middle" font-size="10" fill="var(--mut)">ETAPA 1</text>
       </svg>
       <div class="etapas" id="etapas"></div>
       <div class="flujo oculto"><span id="cO" style="color:var(--src)">0</span>
@@ -422,7 +427,7 @@ input,select{font:inherit}
 <script>
 const $=id=>document.getElementById(id);
 let O=[],D=[],DISCOS=[],INFO={},E={estado:'listo'};
-const ACTIVO=['escaneando','copiando','reporte'];
+const ACTIVO=['escaneando','copiando','pausado','reporte'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=p=>p.replace(/\/+$/,'')||'/';
 const nombre=p=>{const n=norm(p).split('/').pop();return n||p};
@@ -471,8 +476,11 @@ function pintar(){
       if(E.estado==='cancelado'&&o.estado!=='ok'){est='Cancelado';cls='mut'}
       hO+=tarjeta('O',{nombre:o.nombre,ruta:o.ruta},est,cls,o.estado==='ok'?100:p,`${en(o.ruta)}${o.archivos} archivos · ${fmt(o.bytes)}`,false,detLinea(norm(o.ruta),true))});
     const tp=E.trabajo_total?Math.min(100,E.trabajo_hecho/E.trabajo_total*100):0;
-    (E.destinos||[]).forEach(d=>{let est=fin?(E.errores.length?'Con errores':`✓ ${E.total_archivos}/${E.total_archivos}`):`${Math.floor(tp)} %`;
-      hD+=tarjeta('D',d,est,fin&&E.errores.length?'err':'',fin?100:tp,en(d.ruta)+(d.libre!==undefined?`${fmt(d.libre)} libres de ${fmt(d.total)}`:d.ruta),false)});
+    (E.destinos||[]).forEach(d=>{const et=d.etapa===2?E.e2:E.e1,ep=et&&et.total?Math.min(100,et.hecho/et.total*100):0,rol=E.etapas?(d.etapa===2?'Respaldo · ':'Copia 1 · '):'';
+      let est,cls='';if(!et||et.estado==='espera'){est=rol+'en espera';cls='mut'}else if(et.estado==='pausa'){est=rol+'en pausa';cls='mut'}else if(et.estado==='error'){est=rol+'con errores';cls='err'}
+      else if(et.estado==='ok'){est=`${rol}✓ ${E.total_archivos}/${E.total_archivos}`}else{est=`${rol}${Math.floor(ep)} %`}
+      if(E.estado==='pausado'&&(E.pausa||'').startsWith(d.nombre+' ')){est='desconectado';cls='err'}
+      hD+=tarjeta('D',d,est,cls,et&&et.estado==='ok'?100:ep,en(d.ruta)+(d.libre!==undefined?`${fmt(d.libre)} libres de ${fmt(d.total)}`:d.ruta),false)});
   }else{
     O.forEach(r=>{const d=datos(r);hO+=tarjeta('O',{...d,ruta:r},'','',null,en(r)+(d.usado!==undefined?`${fmt(d.usado)} usados`:'carpeta'),true,modoP()?detLinea(r):'')});
     if(modoP())PROY.rutas.forEach((r,i)=>{const d=DISCOS.find(x=>norm(x.ruta)===r);const rol=i===0?'Copia 1':'Copia 2';
@@ -495,13 +503,16 @@ function pintar(){
   $('totD').textContent=modoP()?`carpetas del proyecto ${PROY.nombre}/`:subc&&nombres.length?('carpetas '+nombres.slice(0,3).map(n=>'/'+n).join(', ')+(nombres.length>3?'…':'')):'';
   // centro
   const tp=E.trabajo_total?Math.min(100,E.trabajo_hecho/E.trabajo_total*100):0;
-  const pctV=fin?100:(run||E.estado==='cancelado')?tp:0;
+  const etA=E.etapas&&E.etapa===2?E.e2:E.e1,tpE=etA&&etA.total?Math.min(100,etA.hecho/etA.total*100):tp;
+  const pctV=fin?100:(run||E.estado==='cancelado')?(E.etapas?tpE:tp):0;
+  $('lblEt').textContent=fin?'LISTO':E.etapas||(!run&&modoP()&&D.length>1)?`ETAPA ${E.etapas&&run?E.etapa:1}`:'TOTAL';
   $('anillo').setAttribute('stroke-dasharray',`${(pctV/100*389.6).toFixed(1)} 390`);$('anillo').style.opacity=pctV>0?1:0;
   $('pct').textContent=(run||fin||E.estado==='cancelado')?Math.floor(pctV)+'%':'—';
-  $('txtCentro').textContent=fin?(E.errores.length?'Terminó con errores: revisa la actividad':'Todo copiado y verificado'):run?`Cada origen se lee una vez y se escribe en ${nD>1?'los '+nD+' destinos a la vez':'el destino'}`:(O.length&&D.length?`Listo para copiar ${nO} ${nO>1?'orígenes':'origen'} a ${nD} ${nD>1?'destinos':'destino'}`:'Elige los discos de origen a la izquierda y los de destino a la derecha');
+  $('txtCentro').textContent=E.estado==='pausado'?'En pausa: esperando que vuelva el disco':fin?(E.errores.length?'Terminó con errores: revisa la actividad':'Todo copiado y verificado'):run&&E.etapas?(E.etapa===2?`Etapa 2: de la Copia 1 a ${nD-1>1?'los '+(nD-1)+' respaldos':'el respaldo'}, con verificación`:'Etapa 1: de las tarjetas a la Copia 1, con verificación'):!run&&modoP()&&O.length&&D.length>1?`Primero ${O.length>1?'las tarjetas van':'la tarjeta va'} a la Copia 1; si todo está bien, sigue sola a ${D.length-1>1?'los respaldos':'el respaldo'}`:run?`Cada origen se lee una vez y se escribe en ${nD>1?'los '+nD+' destinos a la vez':'el destino'}`:(O.length&&D.length?`Listo para copiar ${nO} ${nO>1?'orígenes':'origen'} a ${nD} ${nD>1?'destinos':'destino'}`:'Elige los discos de origen a la izquierda y los de destino a la derecha');
   // pill
   const pill=$('pill');pill.className='pill';
-  if(E.estado==='escaneando')pill.textContent='● Escaneando';else if(E.estado==='copiando')pill.textContent=E.verificar?'● Copiando y verificando':'● Copiando';
+  if(E.estado==='pausado'){pill.textContent='⏸ En pausa';pill.classList.add('pausa')}
+  else if(E.estado==='escaneando')pill.textContent='● Escaneando';else if(E.estado==='copiando')pill.textContent=E.etapas?`● Etapa ${E.etapa} de 2`:E.verificar?'● Copiando y verificando':'● Copiando';
   else if(E.estado==='reporte')pill.textContent='● Generando reporte PDF';
   else if(fin&&!E.errores.length)pill.textContent=E.verificar?'✓ Todo verificado':'✓ Copia completa';
   else if(fin||E.estado==='error'){pill.textContent=E.estado==='error'?'Error':'Terminó con errores';pill.classList.add('err')}
@@ -513,9 +524,10 @@ function pintar(){
   $('sC').textContent=hay&&E.total_bytes?(fin?fmt(E.total_bytes):`${fmt(E.copiado)} / ${fmt(E.total_bytes)}`):'—';
   $('sV').textContent=hay&&E.velocidad?fmt(E.velocidad)+'/s':'—';
   $('sRk').textContent=fin?'DURACIÓN':'RESTANTE';
-  $('sR').textContent=fin?tiempo(E.duracion):run&&E.estado==='copiando'?tiempo(E.restante):'—';
+  $('sR').textContent=fin?tiempo(E.duracion):E.estado==='copiando'?tiempo(E.restante):E.estado==='pausado'?'en pausa':'—';
   const a=$('actual');a.className='actual mono';
-  if(E.estado==='error'){a.classList.add('err');a.innerHTML=`<span>!</span><span>${esc(E.mensaje)}</span>`}
+  if(E.estado==='pausado'){a.classList.add('warn');a.innerHTML=`<span>⏸</span><span>${esc(E.pausa||'En pausa')}</span>`}
+  else if(E.estado==='error'){a.classList.add('err');a.innerHTML=`<span>!</span><span>${esc(E.mensaje)}</span>`}
   else if(fin){a.classList.add(E.errores.length?'err':'ok');a.innerHTML=`<span>${E.errores.length?'!':'✓'}</span><span>${esc(E.mensaje)}${E.pdfs&&E.pdfs.length?' · Reporte PDF guardado en cada destino':''}</span>`}
   else if(E.estado==='reporte')a.innerHTML=`<span style="color:var(--main)">▶</span><span>${esc(E.mensaje)}</span>`;
   else if(run&&E.archivo)a.innerHTML=`<span style="color:var(--main)">▶</span><span>${esc(E.archivo)}</span>`;
@@ -530,7 +542,7 @@ function pintar(){
   $('act').innerHTML=ha||'<div style="color:var(--mut)">Aquí verás cada archivo copiado y verificado.</div>';
   // botones
   const b=$('bMain');
-  if(run){b.textContent=E.estado==='reporte'?'Generando PDF…':E.estado==='escaneando'?'Escaneando…':'Copiando…';b.disabled=true}
+  if(run){b.textContent=E.estado==='reporte'?'Generando PDF…':E.estado==='escaneando'?'Escaneando…':E.estado==='pausado'?'En pausa…':'Copiando…';b.disabled=true}
   else if(fin||E.estado==='cancelado'||E.estado==='error'){b.textContent=fin?'Nueva copia':'Reintentar';b.disabled=false}
   else{b.textContent='Iniciar copia';b.disabled=!(O.length&&D.length)||(modoP()&&!O.every(r=>DET[r]&&DET[r].ruta_rel))}
   $('bCan').classList.toggle('oculto',!run||E.estado==='reporte');
@@ -539,15 +551,36 @@ function pintar(){
   pintarEtapas(run,fin);
 }
 function pintarEtapas(run,fin){
-  const tp=E.trabajo_total?Math.min(100,E.trabajo_hecho/E.trabajo_total*100):0, err=(E.errores||[]).length;
-  const copiaOk=fin||E.estado==='reporte', pdf=$('optP').checked;
+  const err=(E.errores||[]).length,pdf=$('optP').checked,vivo=run||fin||E.estado==='cancelado'||E.estado==='error';
+  const pc=e=>e&&e.total?Math.floor(Math.min(100,e.hecho/e.total*100))+' %':'';
+  const fila=(e,nomOk)=>{if(!e)return['','espera'];switch(e.estado){case'act':return['cur',E.estado==='pausado'?'en pausa':pc(e)];case'ok':return['ok',nomOk];
+    case'error':return['',`${err} con error`];case'pausa':return['','en pausa'];case'no':return['','—'];default:return['','espera']}};
+  const dosEt=vivo?E.etapas:(modoP()&&D.length>1);
+  const f1=vivo?fila(E.e1,'✓ verificado'):['','espera'];
+  const f2=vivo?(E.etapas?fila(E.e2,'✓ verificado'):['','—']):(dosEt?['','espera']:['',modoP()?'sin respaldo':'—']);
   const et=[
-    ['Copia y MD5',copiaOk?(err?'':'ok'):run?'act':'',copiaOk?(err?`${err} con error`:'✓ verificado'):run?`${Math.floor(tp)} %`:'espera'],
+    [dosEt?'Tarjeta → Copia 1':'Copia y MD5',...f1],
     ['Revisión de clips','','Fase 2'],
-    ['Destino → respaldos','','Fase 1'],
-    ['Reporte PDF',fin&&E.pdfs&&E.pdfs.length?'ok':E.estado==='reporte'?'act':'',fin&&E.pdfs&&E.pdfs.length?'✓ listo':E.estado==='reporte'?'generando':pdf?'espera':'apagado']];
+    ['Copia 1 → respaldos',...f2],
+    ['Reporte PDF',fin&&E.pdfs&&E.pdfs.length?'ok':E.estado==='reporte'?'cur':'',fin&&E.pdfs&&E.pdfs.length?'✓ listo':E.estado==='reporte'?'generando':pdf?'espera':'apagado']];
   $('etapas').innerHTML=et.map(([l,c,r])=>`<div class="et ${c}"><span class="o">${c==='ok'?'✓':''}</span><span class="l">${l}</span><span class="r">${r}</span></div>`).join('');
+  pintarPendiente();
 }
+function pintarPendiente(){
+  const p=E.pendiente,el=$('pend'),ver=!!p&&!activo()&&['inicio','copia'].includes(VISTA);
+  el.classList.toggle('oculto',!ver);if(!ver)return;
+  const faltan=[...p.origenes,...p.destinos].filter(x=>!x.conectado).map(x=>x.nombre);
+  const f=p.fecha?new Date(p.fecha).toLocaleString('es',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+  el.innerHTML=`<span style="font-size:18px">⏸</span><div style="flex:1"><b>Una copia quedó a medias</b> · ${p.proyecto?esc(p.proyecto)+(p.dia_txt?' · '+esc(p.dia_txt):'')+' · ':''}${p.origenes.length} ${p.origenes.length>1?'tarjetas':'tarjeta'} · ${esc(f)}
+    <div style="color:var(--tx2);margin-top:2px">${faltan.length?'Conecta '+esc(faltan.join(', '))+' para retomarla.':'Sigue desde el último archivo verificado.'}</div></div>
+    <button class="bsec" onclick="descartarPend()">Descartar</button><button class="bpri" ${faltan.length?'disabled':''} onclick="retomar()">Retomar copia</button>`;
+}
+async function retomar(){
+  const r=await api('/retomar',{});if(!r.ok){aviso(r.error);return}
+  const p=PROYECTOS.find(x=>x.nombre===r.proyecto);if(p){PROY=p;DIA=r.dia||0}
+  O=[];D=[];DET={};ir('copia');tick();
+}
+async function descartarPend(){if(!confirm('¿Descartar la copia a medias? Lo ya copiado se queda en los discos; solo se olvida el aviso.'))return;await api('/descartar_pendiente',{});E.pendiente=null;pintar()}
 
 // ---------- acciones
 async function principal(){
@@ -580,7 +613,7 @@ async function redetectar(){
 }
 function forzar(r,ap){FORZ[r]=ap;redetectar()}
 function detLinea(r,enCurso){
-  const d=DET[r];if(!modoP()&&!enCurso)return'';if(!d)return modoP()?'<div class="det mut">Reconociendo la cámara…</div>':'';
+  const d=DET[r];if(!modoP()&&!enCurso)return'';if(!d)return modoP()&&!enCurso?'<div class="det mut">Reconociendo la cámara…</div>':'';
   if(d.error)return`<div class="det err">${esc(d.error)}</div>`;
   const cam=[d.marca,d.modelo].filter(Boolean).join(' ')||(d.tipo==='audio'?'Grabadora de audio':'Cámara desconocida');
   const dest=d.ruta_rel?d.ruta_rel.split('/').slice(1).join('/'):'';
@@ -649,7 +682,7 @@ function pintarInicio(){
     return `<div class="proy-w"><button class="proy ${cur?'cur':''}" onclick="abrir(${i})">
       <div class="pc-f"><div class="pc-n">${esc(p.nombre)}</div><span class="chip ${cur?'':'ok'}">${chip}</span></div>
       ${p.apartados.length?`<div class="tags">${p.apartados.map(a=>`<span>${esc(a)}</span>`).join('')}</div>`:''}
-      <div class="pc-s"><span><b>${p.tarjetas}</b> tarjetas</span><span><b>${esc(p.tam)}</b> copiados</span><span><b>${miles(p.clips)}</b> clips</span>${al}<span class="fe">${esc(p.fecha)}</span></div>
+      <div class="pc-s"><span><b>${p.tarjetas}</b> ${p.tarjetas===1?'tarjeta':'tarjetas'}</span><span><b>${esc(p.tam)}</b> copiados</span><span><b>${miles(p.clips)}</b> clips</span>${al}<span class="fe">${esc(p.fecha)}</span></div>
     </button><button class="proy-del" aria-label="Eliminar ${esc(p.nombre)}" onclick="borrar(${i})">Eliminar</button></div>`}).join('')||'<div class="vacioP">No hay proyectos. Crea uno con “+ Nuevo proyecto”.</div>';
   pintarDiscosInicio();
 }
