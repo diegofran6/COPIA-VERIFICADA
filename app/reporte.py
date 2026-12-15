@@ -115,10 +115,18 @@ def _quicklook(ruta, salida, lado):
     return False
 
 
-def frames_video(ruta, carpeta, base, n=3, lado=520):
-    """Extrae n frames (10 %, 50 %, 90 %). Devuelve (lista_jpgs, info)."""
+def frames_video(ruta, carpeta, base, n=3, lado=520, dur_conocida=None):
+    """Extrae n frames (10 %, 50 %, 90 %). Devuelve (lista_jpgs, info).
+    dur_conocida: duración real (del ALE o del XML). Los MXF de ARRI reportan a ffprobe una duración falsa."""
     info = {}
-    if sys.platform == "darwin":
+    es_mxf = ruta.lower().endswith(".mxf")
+    if es_mxf and not dur_conocida:
+        try:
+            import medios
+            dur_conocida = medios.video_ffprobe(ruta).get("dur")
+        except Exception:  # noqa: BLE001
+            dur_conocida = None
+    if sys.platform == "darwin" and not es_mxf:
         r = _frames_avfoundation(ruta, carpeta, base, n, lado, info)
         if r:
             return r, info
@@ -131,7 +139,7 @@ def frames_video(ruta, carpeta, base, n=3, lado=520):
                                     "stream=width,height,r_frame_rate:format=duration", "-of", "default=nw=1", ruta],
                                    capture_output=True, text=True, timeout=60).stdout
                 d = dict(x.split("=", 1) for x in o.splitlines() if "=" in x)
-                dur = float(d.get("duration", 0) or 0)
+                dur = dur_conocida or float(d.get("duration", 0) or 0)
                 if d.get("width"):
                     info["res"] = f"{d['width']}×{d['height']}"
                 if "/" in d.get("r_frame_rate", ""):
@@ -141,6 +149,9 @@ def frames_video(ruta, carpeta, base, n=3, lado=520):
                 info["dur"] = dur
             except Exception:  # noqa: BLE001
                 pass
+        if dur_conocida:
+            dur = dur_conocida
+            info["dur"] = dur
         if not dur:  # sin ffprobe: la duración sale de "ffmpeg -i"
             try:
                 o = subprocess.run([ff, "-hide_banner", "-i", ruta], capture_output=True, text=True, timeout=60).stderr
@@ -250,7 +261,9 @@ def generar_pdf(datos, salidas, progreso=lambda txt: None):
         base = o["base_medios"]
         for j, x in enumerate(v):
             paso(x["rel"])
-            x["frames"], x["info"] = frames_video(os.path.join(base, x["rel"]), tmp, f"o{oi}v{j}")
+            x["meta"] = (o.get("meta") or {}).get(x["rel"], {})
+            x["frames"], x["info"] = frames_video(os.path.join(base, x["rel"]), tmp, f"o{oi}v{j}",
+                                                  dur_conocida=x["meta"].get("dur"))
         for j, x in enumerate(im):
             paso(x["rel"])
             out = os.path.join(tmp, f"o{oi}i{j}.jpg")
@@ -371,15 +384,19 @@ def generar_pdf(datos, salidas, progreso=lambda txt: None):
     tv = sum(len(s[1]) for s in secciones)
     ti = sum(len(s[2]) for s in secciones)
     ts = sum(len(s[3]) for s in secciones)
-    to = sum(len(s[4]) for s in secciones)
+    es_aud = lambda x: os.path.splitext(x["rel"])[1].lower() in (".wav", ".bwf")  # noqa: E731
+    to = sum(1 for s in secciones for x in s[4] if not es_aud(x))
+    ta = sum(1 for s in secciones for x in s[4] if es_aud(x))
     bv = sum(x["bytes"] for s in secciones for x in s[1])
     bi = sum(x["bytes"] for s in secciones for x in s[2])
     bs = sum(x["bytes"] for s in secciones for x in s[3])
-    bo = sum(x["bytes"] for s in secciones for x in s[4])
+    bo = sum(x["bytes"] for s in secciones for x in s[4] if not es_aud(x))
+    ba = sum(x["bytes"] for s in secciones for x in s[4] if es_aud(x))
     c.setFont("Helvetica", 10)
     c.setFillColor(TX)
-    c.drawString(M, y[0], f"Videos: {tv} ({legible(bv)})     Imágenes: {ti} ({legible(bi)})     "
-                          f"Secuencias: {ts} ({legible(bs)})     Otros: {to} ({legible(bo)})")
+    partes = [f"Videos: {tv} ({legible(bv)})"] + ([f"Audio: {ta} ({legible(ba)})"] if ta else []) + \
+             [f"Imágenes: {ti} ({legible(bi)})", f"Secuencias: {ts} ({legible(bs)})", f"Otros: {to} ({legible(bo)})"]
+    c.drawString(M, y[0], "     ".join(partes))
     y[0] -= 10
 
     # --- origenes y destinos
@@ -422,8 +439,18 @@ def generar_pdf(datos, salidas, progreso=lambda txt: None):
             fw = (W - 2 * M - 2 * 8) / 3
             fh = fw * 9 / 16
             for x in vids:
-                espacio(fh + 34)
-                inf = x["info"]
+                linea = ""
+                try:
+                    import medios
+                    linea = medios.linea_video(x.get("meta") or {})
+                except Exception:  # noqa: BLE001
+                    pass
+                espacio(fh + 34 + (12 if linea else 0))
+                inf = dict(x["info"])
+                if (x.get("meta") or {}).get("dur"):
+                    inf["dur"] = x["meta"]["dur"]
+                if (x.get("meta") or {}).get("res"):
+                    inf["res"] = x["meta"]["res"]
                 meta = [legible(x["bytes"])]
                 if inf.get("dur"):
                     meta.append(duracion_txt(inf["dur"]))
@@ -437,6 +464,11 @@ def generar_pdf(datos, salidas, progreso=lambda txt: None):
                 c.setFont("Helvetica", 9)
                 c.setFillColor(MUT)
                 c.drawRightString(W - M, y[0], " · ".join(meta))
+                if linea:
+                    y[0] -= 12
+                    c.setFont("Helvetica", 8.5)
+                    c.setFillColor(TX)
+                    c.drawString(M, y[0], recortar(linea, W - 2 * M, "Helvetica", 8.5))
                 y[0] -= 8
                 for k in range(3):
                     xx = M + k * (fw + 8)
@@ -484,6 +516,30 @@ def generar_pdf(datos, salidas, progreso=lambda txt: None):
                     c.setFillColor(MUT)
                     c.drawString(xx, y[0] - ch - 20, legible(x["bytes"]))
                 y[0] -= ch + 32
+        auds = [x for x in otros if os.path.splitext(x["rel"])[1].lower() in (".wav", ".bwf")]
+        otros = [x for x in otros if x not in auds]
+        if auds:
+            titulo_seccion(f"Audio · {o['nombre']}", f"{len(auds)} · {legible(sum(x['bytes'] for x in auds))}")
+            cols = [("ARCHIVO", M), ("TC INICIO", M + 190), ("DUR.", M + 262), ("FORMATO", M + 300), ("CAN.", M + 380),
+                    ("ESC / TOMA", M + 408), ("PISTAS", M + 462)]
+            espacio(14)
+            c.setFont("Helvetica-Bold", 7)
+            c.setFillColor(MUT)
+            for t, xx in cols:
+                c.drawString(xx, y[0], t)
+            y[0] -= 12
+            for x in auds:
+                m = (o.get("meta") or {}).get(x["rel"], {})
+                espacio(12)
+                c.setFont("Helvetica", 8)
+                c.setFillColor(TX)
+                vals = [recortar(os.path.basename(x["rel"]), 185, "Helvetica", 8), m.get("tc", "—"),
+                        duracion_txt(m["dur"]) if m.get("dur") else "—", m.get("formato", "—"), str(m.get("canales", "—")),
+                        " / ".join(v for v in (m.get("escena"), m.get("toma")) if v) or "—",
+                        recortar(", ".join(m.get("pistas", [])) or m.get("grabadora", "—"), W - M - (M + 462), "Helvetica", 8)]
+                for (t, xx), v in zip(cols, vals):
+                    c.drawString(xx, y[0], v)
+                y[0] -= 12
         if otros:
             titulo_seccion(f"Otros archivos · {o['nombre']}", f"{len(otros)} · {legible(sum(x['bytes'] for x in otros))}")
             c.setFont("Helvetica", 8.5)

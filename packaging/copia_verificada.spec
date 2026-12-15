@@ -28,7 +28,7 @@ if os.path.isdir(licencias):
     datos.append((licencias, "licencias"))
 datos.append((os.path.join(ASSETS, "icono.icns" if ES_MAC else "icono.ico"), "."))
 
-ocultos = ["reporte", "app_info", "registro", "camaras", "xxhash"]
+ocultos = ["reporte", "app_info", "registro", "camaras", "medios", "xxhash"]
 if ES_MAC:
     ocultos += ["AVFoundation", "CoreMedia", "Quartz", "Foundation", "AppKit", "webview.platforms.cocoa"]
 if ES_WIN:

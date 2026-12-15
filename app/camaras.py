@@ -13,7 +13,7 @@ PROFUNDIDAD = 6
 VIDEO = {".mxf", ".mov", ".mp4", ".ari", ".r3d", ".braw", ".crm", ".mts", ".avi", ".dng"}
 AUDIO = {".wav", ".bwf"}
 
-RE_ARRI = re.compile(r"^([A-Z]\d{3})C\d{3}_\d{6}_", re.I)       # A014C019_261213_R1AB
+RE_ARRI = re.compile(r"^([A-Z]_?\d{3,4})C\d{3}_\d{6}_", re.I)  # A014C019_261213_R1AB · A_0001C001_261116_134554_p1IBS
 RE_RED = re.compile(r"^([A-Z]\d{3})_C\d{3}_", re.I)              # A001_C003_0612AB
 RE_ROLLO = re.compile(r"^([A-Z]\d{3})(?:[_R]|$)", re.I)          # A014 / A014R1AB / A_0003 no
 

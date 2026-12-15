@@ -566,6 +566,17 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
                 actividad(nombres[i], "✓ lista para formatear", True)
         set_e(origenes=[dict(x) for x in info_o])
 
+        # metadata de cada clip, leída de la Copia 1 (ALE, XML de Sony, cabeceras de audio, ffprobe)
+        metas = []
+        for i, po in enumerate(por_origen):
+            set_e(mensaje=f"Leyendo metadata · {nombres[i]}…")
+            try:
+                import medios
+                metas.append(medios.metadatos_tarjeta(bases[i][hechos_d[0]], [r for r, _ in po["archivos"]]))
+            except Exception:  # noqa: BLE001
+                log.exception(f"No se pudo leer la metadata de {nombres[i]}")
+                metas.append({})
+
         pdfs = []
         if hacer_pdf:
             set_e(estado="reporte", mensaje="Generando reporte PDF…")
@@ -582,7 +593,8 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
                     "destinos": [info_d[j] for j in hechos_d],
                     "origenes": [{"nombre": p["nombre"], "ruta": p["ruta"], "archivos": p["archivos"],
                                   "resultados": [(r, t, ck, [est[j] for j in hechos_d]) for r, t, ck, est in p["resultados"]],
-                                  "base_medios": p["bases"][0]} for p in por_origen],
+                                  "base_medios": p["bases"][hechos_d[0]], "meta": metas[k]}
+                                 for k, p in enumerate(por_origen)],
                 }
                 salidas = []
                 for j in hechos_d:
@@ -616,7 +628,9 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
                         "errores": sum(1 for e in errores if e.startswith(po["nombre"] + "/")),
                         "destinos": [info_d[j]["nombre"] for j in hechos_d],
                         "respaldos": e2["estado"], "formatear": info_o[i].get("formatear", False),
-                        "algoritmo": algoritmo})
+                        "algoritmo": algoritmo,
+                        "clips_meta": {r: {k: v for k, v in mm.items() if k not in ("fuente",)}
+                                       for r, mm in (metas[i] if i < len(metas) else {}).items()}})
                 guardar_registro(proyecto["nombre"], reg)
             except Exception:  # noqa: BLE001
                 log.exception("No se pudo guardar el registro del proyecto")
