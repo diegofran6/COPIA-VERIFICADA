@@ -83,23 +83,261 @@ main{flex:1;min-height:0;padding:20px 26px;display:flex;flex-direction:column;ga
 .btn2{background:transparent;border:1px solid var(--line2);color:var(--tx);border-radius:10px;padding:11px 16px;font-size:14px;font-weight:500}
 .btnc{background:transparent;border:1px solid var(--line2);color:var(--err);border-radius:10px;padding:11px 16px;font-size:14px;font-weight:500}
 .oculto{display:none!important}
+/* ---------- vistas: Inicio y Nuevo proyecto */
+body[data-tema=oscuro]{--warn:#F7B32B;color-scheme:dark}
+body[data-tema=claro]{--warn:#B7791F;color-scheme:light}
+input,select{font:inherit}
+.marca{display:flex;align-items:center;gap:14px}
+.atras{background:none;border:none;color:var(--mut);font-size:14px;padding:6px 4px}
+.atras:hover{color:var(--tx)}
+.titulo{margin:0;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vista{flex:1;min-height:0}
+.ini{display:flex;gap:24px;padding:28px}
+.ini-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px;overflow-y:auto;padding-right:4px}
+.ini-r{width:340px;flex:none;display:flex;flex-direction:column;gap:16px;overflow-y:auto}
+.cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.h2{font-size:26px;font-weight:700;letter-spacing:-.02em}
+.sub2{font-size:14px;color:var(--mut)}
+.bpri{background:var(--btn);color:#fff;border:none;border-radius:10px;padding:12px 20px;font-size:14px;font-weight:600;white-space:nowrap}
+.bsec{background:transparent;color:var(--tx);border:1px solid var(--line2);border-radius:10px;padding:12px 20px;font-size:14px;font-weight:500}
+.proy{text-align:left;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:12px;width:100%;flex:none}
+.proy:hover{border-color:var(--line2)}
+.proy.cur,.proy.cur:hover{border:1.5px solid var(--blue)}
+.pc-f{display:flex;align-items:center;gap:12px}
+.pc-n{flex:1;font-size:18px;font-weight:700}
+.chip{font-size:12px;font-weight:600;color:var(--blue);border:1px solid var(--blue);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.chip.ok{color:var(--ok);border-color:var(--ok)}
+.tags{display:flex;gap:8px;flex-wrap:wrap}
+.tags span{font-size:12px;background:var(--card2);border-radius:6px;padding:4px 8px}
+.pc-s{display:flex;gap:28px;font-size:13px;color:var(--mut)}
+.pc-s b{color:var(--tx);font-weight:600}.pc-s b.g{color:var(--ok)}.pc-s b.w{color:var(--warn)}
+.pc-s .fe{margin-left:auto}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.cap{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--mut)}
+.cap.f{display:flex;justify-content:space-between;align-items:baseline}
+.cap .ej{font-weight:500;letter-spacing:0;font-size:11px;color:var(--mut)}
+.herr{display:flex;align-items:center;gap:12px}
+.punto{width:10px;height:10px;border-radius:50%;flex:none}
+.herr .n{font-size:14px;font-weight:600}
+.herr .d{font-size:11px;color:var(--mut)}
+.bchico{background:var(--card2);color:var(--tx);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:500;white-space:nowrap}
+.bchico.pri{background:var(--btn);color:#fff;border-color:var(--btn);font-weight:600}
+.enlace{background:none;border:none;padding:0;color:var(--blue);font-weight:600;font-size:12px;text-align:left}
+.sep2{height:1px;background:var(--line)}
+.dfila{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.nue{display:flex;gap:24px;padding:24px 28px}
+.nue-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px;overflow-y:auto;padding-right:4px}
+.nue-r{width:360px;flex:none;display:flex;flex-direction:column;gap:12px;min-height:0}
+.campo{display:flex;flex-direction:column;gap:6px}
+.inp{background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:12px 14px;color:var(--tx);font-size:16px;font-weight:600;outline:none;-webkit-user-select:text;user-select:text}
+.inp:focus{border-color:var(--blue)}
+.inp.mal{border-color:var(--err)}
+.paso{display:flex;align-items:center;background:var(--card);border:1px solid var(--line2);border-radius:10px}
+.paso button{background:none;border:none;color:var(--tx);font-size:20px;padding:8px 16px}
+.paso span{flex:1;text-align:center;font-size:18px;font-weight:700}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dia{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:2px}
+.dia .t{font-size:12px;font-weight:700}
+.dia label{position:relative;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);cursor:pointer}
+.dia label:hover{color:var(--tx)}
+.dia .cal{font-size:10px}
+.dia input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;border:none;padding:0}
+.g3a{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ap{background:var(--card);border:1.5px solid var(--blue);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.ap.au{border-color:var(--sky)}
+.ap-h{display:flex;flex-direction:column;gap:2px}
+.ap-h b{font-size:16px;overflow-wrap:anywhere}
+.ap-h span{font-size:11px;color:var(--mut)}
+.cam{background:var(--card2);border-radius:8px;padding:8px 10px;font-size:13px;display:flex;align-items:center;gap:6px}
+.cam span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cam .x{font-size:12px;padding:0 4px;opacity:0}
+.cam:hover .x,.cam .x:focus{opacity:1}
+.ap .enlace{font-size:13px}.ap.au .enlace{color:var(--sky)}
+.bdash{align-self:flex-start;background:var(--card2);color:var(--tx);border:1px dashed var(--line2);border-radius:10px;padding:10px 16px;font-size:13px;font-weight:500}
+.dsk{display:flex;gap:12px}
+.dsel{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dsel .c{font-size:11px;font-weight:700;color:var(--blue);letter-spacing:.08em;white-space:nowrap}
+.sel{background:var(--card2);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;color:var(--tx);font-size:12px;font-family:"JetBrains Mono",ui-monospace,monospace;outline:none;min-width:0}
+.dsel .sel{font-family:inherit;font-size:14px;font-weight:600}
+.tog{background:var(--card2);color:var(--mut);border:1px solid var(--line2);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600}
+.tog.on{color:var(--tx);border-color:var(--blue)}
+.salud{font-size:12px;white-space:nowrap}
+.arbol{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.afila{display:flex;align-items:center;gap:10px}
+.afila>span{width:72px;flex:none;font-size:12px;color:var(--mut)}
+.afila .sel{flex:1}
+.fijo{flex:1;background:var(--card2);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font-size:12px}
+.arb{display:flex;flex-direction:column;gap:1px;overflow-y:auto;min-height:0;flex:1}
+.fol{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;min-height:28px}
+.fol:hover{background:var(--card2)}
+.fol .nm{flex:1;min-width:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx2)}
+.fol .nm.raiz{font-weight:600;color:var(--tx)}
+.fol .nm.hijo{color:var(--mut)}
+.ic{background:none;border:none;color:var(--mut);padding:2px 4px;font-size:12px;border-radius:4px}
+.ic:hover{color:var(--tx);background:var(--line)}
+.ined{flex:1;min-width:0;background:var(--bg);border:1px solid var(--blue);border-radius:6px;color:var(--tx);padding:5px 8px;font-size:13px;outline:none;-webkit-user-select:text;user-select:text}
+.dos{display:flex;gap:8px}.dos .bchico{flex:1;padding:8px}
+.pieN{display:flex;gap:10px}.pieN .bsec{flex:1}.pieN .bpri{flex:2}
+.proy-w{position:relative}
+.proy-del{position:absolute;right:14px;bottom:14px;background:var(--card);border:1px solid var(--line2);color:var(--mut);border-radius:8px;padding:5px 9px;font-size:12px;opacity:0;transition:opacity .15s}
+.proy-w:hover .proy-del,.proy-del:focus{opacity:1}
+.pc-s .fe{transition:margin .15s}
+.proy-w:hover .pc-s .fe,.proy-w:focus-within .pc-s .fe{margin-right:84px}
+.proy-del:hover{color:var(--err);border-color:var(--err)}
+.vacioP{border:1px dashed var(--line2);border-radius:16px;padding:40px;text-align:center;color:var(--mut)}
+/* barra de Copia */
+.vline{width:1px;height:24px;background:var(--line2)}
+.diaSel{background:var(--card2);border:1px solid var(--line2);border-radius:10px;padding:8px 12px;color:var(--tx);font-size:13px;font-weight:700;outline:none}
+.lnk{background:none;border:none;color:var(--blue);font-size:13px;font-weight:600;padding:6px 4px;white-space:nowrap}
+.lnk.w{color:var(--warn)}
+/* etapas */
+.etapas{display:flex;flex-direction:column;gap:12px;width:100%;max-width:250px}
+.et{display:flex;align-items:center;gap:10px;font-size:13px}
+.et .o{width:18px;height:18px;border-radius:50%;border:2px solid var(--line2);flex:none;display:flex;align-items:center;justify-content:center;font-size:10px}
+.et.act .o{border-color:var(--main)}.et.act .o::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--main)}
+.et.ok .o{border-color:var(--ok);color:var(--ok)}
+.et .l{flex:1;color:var(--mut)}.et.act .l,.et.ok .l{color:var(--tx);font-weight:600}
+.et .r{font-size:12px;color:var(--mut);white-space:nowrap}.et.act .r{color:var(--main)}.et.ok .r{color:var(--ok)}
+/* alertas */
+.al{display:flex;flex-direction:column;gap:16px;padding:20px 26px;overflow-y:auto}
+.banda{background:color-mix(in srgb,var(--warn) 12%,var(--card));border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:16px;padding:16px 20px;display:flex;align-items:center;gap:16px}
+.banda .i{width:40px;height:40px;border-radius:50%;background:var(--warn);color:#111;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;flex:none}
+.banda b{font-size:17px}.banda p{margin:2px 0 0;font-size:13px;color:var(--tx2)}
+.clip{background:var(--card);border:1.5px solid var(--err);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.clip.w{border-color:var(--warn)}
+.clip-h{display:flex;align-items:center;gap:12px;min-width:0}
+.tagE{font-size:11px;font-weight:800;letter-spacing:.04em;background:var(--err);color:#111;border-radius:6px;padding:4px 8px;white-space:nowrap}
+.clip.w .tagE{background:var(--warn)}
+.clip-h .tc{margin-left:auto;font-size:13px;color:var(--err);white-space:nowrap}.clip.w .clip-h .tc{color:var(--warn)}
+.clip-b{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 250px;gap:10px}
+.fr{aspect-ratio:16/9;border-radius:8px;background:var(--card2);position:relative;overflow:hidden;border:2px solid transparent}
+.fr.mal{border-color:var(--err)}.clip.w .fr.mal{border-color:var(--warn)}
+.fr span{position:absolute;left:8px;bottom:6px;font-size:11px;color:var(--tx2);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.clip-a{display:flex;flex-direction:column;gap:10px;font-size:12px;color:var(--tx2)}
+.clip-a .bpri,.clip-a .bsec{padding:10px;font-size:13px}
+.pieA{display:flex;gap:16px;align-items:center;margin-top:auto}
+.otro{flex:1;border:1px dashed var(--line2);border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:12px;font-size:13px}
+/* reporte */
+.rep{display:flex;min-height:0}
+.rside{width:220px;flex:none;border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.rside .g{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--mut);padding:12px 12px 4px}
+.rside button{background:none;border:none;color:var(--tx2);text-align:left;padding:8px 12px;border-radius:8px;font-size:13px}
+.rside button:hover{background:var(--card2)}
+.rside button.on{background:var(--card2);color:var(--tx);font-weight:700}
+.rmain{flex:1;min-width:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px;overflow-y:auto}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.tile .v{font-size:20px}
+.tabla{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.tabla h3{margin:0 0 10px;font-size:16px;display:flex;gap:12px;align-items:baseline}
+.tabla h3 small{font-size:12px;font-weight:400;color:var(--mut)}
+.tabla{overflow-x:auto}
+.tabla table{width:100%;border-collapse:collapse;font-size:12px}
+.tabla th{font-size:10px;letter-spacing:.1em;color:var(--mut);text-align:left;font-weight:700;padding:6px;border-bottom:1px solid var(--line)}
+.tabla td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tabla td.t{max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.tabla tr:last-child td{border-bottom:none}
+.tabla td.e,.tabla th.e{text-align:right}
+.thumbs{display:flex;gap:4px}.thumbs i{width:26px;height:15px;border-radius:3px;display:block}
+.aviso{position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);background:var(--card2);color:var(--tx);border:1px solid var(--line2);border-radius:10px;padding:11px 18px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:9}
+.aviso.ver{opacity:1;transform:translate(-50%,0)}
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
 </style>
 </head>
 <body data-tema="oscuro">
 <div class="top">
-  <div class="logo"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><rect class="lg-o" x="8" y="30" width="26" height="40" rx="7" fill="none" stroke-width="6"/><circle class="lg-o2" cx="21" cy="60" r="3.5"/><rect class="lg-c" x="66" y="30" width="26" height="40" rx="7" fill="none" stroke-width="6"/><circle class="lg-c2" cx="79" cy="60" r="3.5"/><path d="M46 42l8 8-8 8" fill="none" stroke="var(--tx)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-  <div style="flex:1">
+  <button class="atras oculto" id="atras" onclick="ir('inicio')">← Proyectos</button>
+  <div class="marca" id="marca">
+    <div class="logo"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><rect class="lg-o" x="8" y="30" width="26" height="40" rx="7" fill="none" stroke-width="6"/><circle class="lg-o2" cx="21" cy="60" r="3.5"/><rect class="lg-c" x="66" y="30" width="26" height="40" rx="7" fill="none" stroke-width="6"/><circle class="lg-c2" cx="79" cy="60" r="3.5"/><path d="M46 42l8 8-8 8" fill="none" stroke="var(--tx)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <h1>{{NOMBRE}}</h1>
   </div>
-  <div class="pill idle" id="pill">Listo</div>
+  <div class="vline oculto" id="vl"></div>
+  <h2 class="titulo oculto" id="titulo"></h2>
+  <select class="diaSel oculto" id="diaSel" aria-label="Día de rodaje" onchange="DIA=+this.value"></select>
+  <span class="mono oculto" id="diaTxt" style="font-size:13px;color:var(--mut)"></span>
+  <div style="flex:1"></div>
+  <button class="lnk w oculto" id="lnkAl" onclick="ir('alertas')">Alertas (ejemplo) →</button>
+  <button class="lnk oculto" id="lnkRep" onclick="ir('reporte')">Ver reporte del proyecto</button>
+  <div class="oculto" id="repBtns" style="display:flex;gap:10px">
+    <button class="bsec" style="padding:9px 14px;font-size:13px" onclick="mostrarPdf()">Mostrar en Finder</button>
+    <button class="bsec" style="padding:9px 14px;font-size:13px" onclick="abrirPdf(true)">PDF del día</button>
+    <button class="bpri" style="padding:9px 14px;font-size:13px" onclick="pronto(3)">Exportar PDF del proyecto</button>
+  </div>
+  <div class="pill idle oculto" id="pill">Listo</div>
   <div class="toggle">
     <button id="tClaro" onclick="tema('claro')" aria-label="Tema claro"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Claro</button>
     <button id="tOscuro" onclick="tema('oscuro')" aria-label="Tema oscuro"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>Oscuro</button>
   </div>
 </div>
 
-<main>
+<!-- ========== 1 · INICIO (datos de ejemplo) -->
+<section class="vista ini oculto" id="vInicio">
+  <div class="ini-l">
+    <div class="cab">
+      <div><div class="h2">Proyectos</div><div class="sub2">Elige un proyecto para seguir copiando, o crea uno nuevo</div></div>
+      <button class="bpri" onclick="nuevo()">+ Nuevo proyecto</button>
+    </div>
+    <div id="listaP" style="display:flex;flex-direction:column;gap:16px"></div>
+  </div>
+  <div class="ini-r">
+    <div class="panel">
+      <div class="cap f"><span>HERRAMIENTAS</span><span class="ej">ejemplo</span></div>
+      <div class="herr"><div class="punto" style="background:var(--ok)"></div>
+        <div style="flex:1"><div class="n">ARRI Reference Tool</div><div class="d mono">1.1.1 · al día</div></div></div>
+      <div class="herr"><div class="punto" style="background:var(--warn)"></div>
+        <div style="flex:1"><div class="n">REDCINE-X PRO</div><div class="d mono">65.2.1 · hay versión 65.3</div></div>
+        <button class="bchico" onclick="pronto(3)">Actualizar</button></div>
+      <div class="herr"><div class="punto" style="background:var(--err)"></div>
+        <div style="flex:1"><div class="n">smartmontools</div><div class="d mono">no instalado · salud de discos</div></div>
+        <button class="bchico pri" onclick="pronto(3)">Descargar</button></div>
+      <div class="sep2"></div>
+      <div class="dfila" style="font-size:12px;color:var(--mut)"><span>Revisado hoy 09:12 · cada semana</span><button class="enlace" onclick="pronto(3)">Buscar ahora</button></div>
+    </div>
+    <div class="panel" style="gap:12px">
+      <div class="cap f"><span>DISCOS CONECTADOS</span><span class="ej">salud en la Fase 3</span></div>
+      <div id="iniDiscos" style="display:flex;flex-direction:column;gap:12px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 2 · NUEVO PROYECTO (aún no se guarda) -->
+<section class="vista nue oculto" id="vNuevo">
+  <div class="nue-l">
+    <div style="display:flex;gap:16px">
+      <div class="campo" style="flex:1">
+        <label class="cap" for="npNombre">NOMBRE DEL PROYECTO</label>
+        <input class="inp" id="npNombre" placeholder="PERLA_TITAN" autocomplete="off" spellcheck="false" oninput="cambiaNombre(this)">
+      </div>
+      <div class="campo" style="width:200px">
+        <span class="cap">DÍAS DE RODAJE</span>
+        <div class="paso"><button aria-label="Menos días" onclick="dias(-1)">−</button><span id="npN">3</span><button aria-label="Más días" onclick="dias(1)">+</button></div>
+      </div>
+    </div>
+    <div class="g3" id="npDias"></div>
+    <div class="cap" style="margin-top:4px">APARTADOS Y CÁMARAS</div>
+    <div class="g3a" id="npAps"></div>
+    <div id="npApNuevo"></div>
+    <div class="cap f" style="margin-top:4px"><span>DISCOS DEL PROYECTO</span><span class="ej">al crear el proyecto se arman las carpetas en estos discos</span></div>
+    <div class="dsk" id="npDiscos"></div>
+  </div>
+  <div class="nue-r">
+    <div class="arbol">
+      <div class="cap f"><span>ESTRUCTURA DE CARPETAS</span><span class="ej" style="color:var(--blue)">editable</span></div>
+      <div class="afila"><span>Orden</span><select class="sel" id="npOrden" onchange="NP.orden=this.value;pintarArbol()">
+        <option value="adt">Apartado / Día / Tarjeta</option><option value="dat">Día / Apartado / Tarjeta</option></select></div>
+      <div class="afila"><span>Días</span><select class="sel" id="npFmt" onchange="NP.fmt=this.value;pintarDias();pintarArbol()">
+        <option value="DIA_">DIA_## (DIA_01, DIA_02…)</option><option value="DAY_">DAY_## (DAY_01, DAY_02…)</option><option value="D">D## (D01, D02…)</option></select></div>
+      <div class="afila"><span>Tarjetas</span><div class="fijo mono">Rollo (A001) o TARJETA_##</div></div>
+      <div class="sep2" style="margin:2px 0"></div>
+      <div class="arb mono" id="npArbol"></div>
+      <div class="dos"><button class="bchico" onclick="pronto(1)">Usar plantilla…</button><button class="bchico" onclick="pronto(1)">Guardar como plantilla</button></div>
+    </div>
+    <div class="pieN"><button class="bsec" onclick="ir('inicio')">Cancelar</button><button class="bpri" onclick="crear()">Crear proyecto</button></div>
+  </div>
+</section>
+
+<!-- ========== 3 · COPIA (la copia real de siempre) -->
+<main class="vista oculto" id="vCopia">
   <section class="cols">
     <div class="col">
       <div class="lbl" style="color:var(--src)"><span id="lblO">ORIGEN</span><span class="r" id="totO"></span></div>
@@ -111,9 +349,10 @@ main{flex:1;min-height:0;padding:20px 26px;display:flex;flex-direction:column;ga
         <circle cx="75" cy="75" r="62" fill="none" stroke="var(--track)" stroke-width="12"/>
         <circle id="anillo" cx="75" cy="75" r="62" fill="none" stroke="var(--main)" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 390" transform="rotate(-90 75 75)" style="transition:stroke-dasharray .4s"/>
         <text id="pct" x="75" y="80" text-anchor="middle" font-size="34" font-weight="700" fill="var(--tx)">—</text>
-        <text x="75" y="100" text-anchor="middle" font-size="10" fill="var(--mut)">TOTAL</text>
+        <text x="75" y="100" text-anchor="middle" font-size="10" fill="var(--mut)">ETAPA 1</text>
       </svg>
-      <div class="flujo"><span id="cO" style="color:var(--src)">0</span>
+      <div class="etapas" id="etapas"></div>
+      <div class="flujo oculto"><span id="cO" style="color:var(--src)">0</span>
         <svg width="40" height="16" viewBox="0 0 40 16" fill="none" stroke="var(--mut)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h34M30 2l6 6-6 6"/></svg>
         <span id="cD" style="color:var(--main)">0</span></div>
       <p id="txtCentro">Elige los discos de origen a la izquierda y los de destino a la derecha</p>
@@ -152,6 +391,29 @@ main{flex:1;min-height:0;padding:20px 26px;display:flex;flex-direction:column;ga
     <button class="btn" id="bMain" onclick="principal()">Iniciar copia</button>
   </div>
 </main>
+<!-- ========== 4 · ALERTAS (datos de ejemplo hasta la Fase 2) -->
+<section class="vista al oculto" id="vAlertas">
+  <div class="banda"><div class="i">!</div>
+    <div style="flex:1"><b>La Etapa 1 terminó con 2 clips por revisar</b>
+      <p>Los respaldos a discos rígidos no empiezan hasta que vuelvas a copiar o aceptes cada clip. Los otros 141 clips están copiados y verificados.</p></div>
+    <button class="bsec" style="background:var(--card)" onclick="pronto(2)">Enviar alertas a cámara</button></div>
+  <div id="listaAl" style="display:flex;flex-direction:column;gap:16px"></div>
+  <div class="pieA">
+    <div class="otro"><span class="cap">OTRO AVISO</span><span class="punto" style="background:var(--warn)"></span><span>HDD_BACKUP_B se desconectó · copia en pausa. Reconéctalo y sigue sola desde el último archivo verificado.</span></div>
+    <button class="bpri" id="bEt2" disabled>Iniciar Etapa 2 (2 pendientes)</button>
+  </div>
+</section>
+
+<!-- ========== 5 · REPORTE (datos de ejemplo hasta la Fase 3) -->
+<section class="vista rep oculto" id="vReporte">
+  <nav class="rside" id="rside"></nav>
+  <div class="rmain">
+    <div class="tiles" id="rTiles"></div>
+    <div id="rTablas" style="display:flex;flex-direction:column;gap:16px"></div>
+  </div>
+</section>
+
+<div class="aviso" id="aviso" role="status" aria-live="polite"></div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -173,6 +435,13 @@ function usar(lado,ruta){if(activo())return;ruta=norm(ruta);O=O.filter(x=>x!==ru
 function quitar(lado,ruta){if(activo())return;if(lado==='O')O=O.filter(x=>x!==ruta);else D=D.filter(x=>x!==ruta);pintar()}
 async function agregar(lado){if(activo())return;const r=await api('/elegir',{prompt:lado==='O'?'Elige uno o varios ORÍGENES (⌘ + clic para varios)':'Elige uno o varios DESTINOS (⌘ + clic para varios)',varias:true});(r.rutas||[]).forEach(p=>usar(lado,p))}
 async function infoDe(rutas){const f=rutas.filter(r=>!DISCOS.some(d=>norm(d.ruta)===r));if(!f.length)return;const r=await api('/info',{rutas:f});r.forEach(x=>INFO[norm(x.ruta)]=x);pintar()}
+function discoDe(r){r=norm(r);let m=null;
+  DISCOS.forEach(d=>{const q=norm(d.ruta);if((r===q||r.startsWith(q.endsWith('/')||q.endsWith('\\')?q:q+'/')||r.startsWith(q+'\\'))&&(!m||q.length>norm(m.ruta).length))m=d});
+  if(m)return{nombre:m.nombre,raiz:norm(m.ruta)};
+  let x=r.match(/^\/Volumes\/([^/]+)/);if(x)return{nombre:x[1],raiz:'/Volumes/'+x[1]};
+  x=r.match(/^([A-Za-z]):/);if(x)return{nombre:x[1].toUpperCase()+':',raiz:x[0]};
+  return{nombre:'disco interno',raiz:''}}
+function en(r){const d=discoDe(r);return norm(r)===d.raiz||norm(r)===d.raiz+'\\'?'':`en ${d.nombre} · `}
 function datos(r){return DISCOS.find(d=>norm(d.ruta)===r)||INFO[r]||{nombre:nombre(r),ruta:r}}
 
 // ---------- pintar
@@ -195,13 +464,13 @@ function pintar(){
     E.origenes.forEach(o=>{const p=o.trabajo?Math.min(100,o.hecho/o.trabajo*100):0;
       let est,cls='';if(o.estado==='ok'){est='✓ Verificado';if(!E.verificar)est='✓ Copiado'}else if(o.estado==='error'){est='Con errores';cls='err'}else if(o.estado==='copiando'){est=`Copiando ${Math.floor(p)} %`}else if(o.estado==='escaneando'){est='Escaneando…';cls='mut'}else{est='En espera';cls='mut'}
       if(E.estado==='cancelado'&&o.estado!=='ok'){est='Cancelado';cls='mut'}
-      hO+=tarjeta('O',{nombre:o.nombre,ruta:o.ruta},est,cls,o.estado==='ok'?100:p,`${o.archivos} archivos · ${fmt(o.bytes)}`,false)});
+      hO+=tarjeta('O',{nombre:o.nombre,ruta:o.ruta},est,cls,o.estado==='ok'?100:p,`${en(o.ruta)}${o.archivos} archivos · ${fmt(o.bytes)}`,false)});
     const tp=E.trabajo_total?Math.min(100,E.trabajo_hecho/E.trabajo_total*100):0;
     (E.destinos||[]).forEach(d=>{let est=fin?(E.errores.length?'Con errores':`✓ ${E.total_archivos}/${E.total_archivos}`):`${Math.floor(tp)} %`;
-      hD+=tarjeta('D',d,est,fin&&E.errores.length?'err':'',fin?100:tp,d.libre!==undefined?`${fmt(d.libre)} libres de ${fmt(d.total)}`:d.ruta,false)});
+      hD+=tarjeta('D',d,est,fin&&E.errores.length?'err':'',fin?100:tp,en(d.ruta)+(d.libre!==undefined?`${fmt(d.libre)} libres de ${fmt(d.total)}`:d.ruta),false)});
   }else{
-    O.forEach(r=>{const d=datos(r);hO+=tarjeta('O',{...d,ruta:r},'','',null,d.total?(d.usado!==undefined?`${fmt(d.usado)} usados · ${r}`:r):r,true)});
-    D.forEach(r=>{const d=datos(r);hD+=tarjeta('D',{...d,ruta:r},'','',null,d.total?`${fmt(d.libre)} libres de ${fmt(d.total)}`:r,true)});
+    O.forEach(r=>{const d=datos(r);hO+=tarjeta('O',{...d,ruta:r},'','',null,en(r)+(d.usado!==undefined?`${fmt(d.usado)} usados`:'carpeta'),true)});
+    D.forEach(r=>{const d=datos(r);hD+=tarjeta('D',{...d,ruta:r},'','',null,en(r)+(d.total?`${fmt(d.libre)} libres de ${fmt(d.total)}`:r),true)});
     if(!O.length)hO+=`<div class="vacio">Elige uno o varios discos de origen<br>(tarjetas, SSD de cámara…)</div>`;
     if(!D.length)hD+=`<div class="vacio">Elige uno o varios discos de destino<br>(RAID, backups…)</div>`;
     libres.forEach(d=>{hO+=`<div class="libre o"><span>${esc(d.nombre)} · ${fmt(d.usado)} usados</span><button onclick='usar("O",${JSON.stringify(d.ruta)})'>+ Usar como origen</button></div>`;
@@ -258,6 +527,18 @@ function pintar(){
   else{b.textContent='Iniciar copia';b.disabled=!(O.length&&D.length)}
   $('bCan').classList.toggle('oculto',!run||E.estado==='reporte');
   $('bPdf').classList.toggle('oculto',!(fin&&E.pdfs&&E.pdfs.length));
+  $('pill').classList.toggle('oculto',!['copia','alertas'].includes(VISTA)&&!run);
+  pintarEtapas(run,fin);
+}
+function pintarEtapas(run,fin){
+  const tp=E.trabajo_total?Math.min(100,E.trabajo_hecho/E.trabajo_total*100):0, err=(E.errores||[]).length;
+  const copiaOk=fin||E.estado==='reporte', pdf=$('optP').checked;
+  const et=[
+    ['Copia y MD5',copiaOk?(err?'':'ok'):run?'act':'',copiaOk?(err?`${err} con error`:'✓ verificado'):run?`${Math.floor(tp)} %`:'espera'],
+    ['Revisión de clips','','Fase 2'],
+    ['Destino → respaldos','','Fase 1'],
+    ['Reporte PDF',fin&&E.pdfs&&E.pdfs.length?'ok':E.estado==='reporte'?'act':'',fin&&E.pdfs&&E.pdfs.length?'✓ listo':E.estado==='reporte'?'generando':pdf?'espera':'apagado']];
+  $('etapas').innerHTML=et.map(([l,c,r])=>`<div class="et ${c}"><span class="o">${c==='ok'?'✓':''}</span><span class="l">${l}</span><span class="r">${r}</span></div>`).join('');
 }
 
 // ---------- acciones
@@ -267,14 +548,230 @@ async function principal(){
   const r=await api('/iniciar',{origenes:O,destinos:D,verificar:$('optV').checked,subcarpeta:$('optS').checked,pdf:$('optP').checked});
   if(!r.ok){E={estado:'error',mensaje:r.error,errores:[]};pintar()}else tick()}
 async function cancelar(){if(confirm('¿Cancelar la copia? Los archivos ya copiados se conservan y puedes retomarla después.'))await api('/cancelar',{})}
-function abrirPdf(){if(E.pdfs&&E.pdfs[0])api('/abrir',{ruta:E.pdfs[0]})}
-async function tick(){try{const e=await api('/estado');if(!(e.estado==='listo'&&E.estado==='error'))E=e;
+function abrirPdf(rep){if(E.pdfs&&E.pdfs[0])api('/abrir',{ruta:E.pdfs[0]});else if(rep)aviso('Todavía no hay un PDF: aparece al terminar una copia')}
+function mostrarPdf(){if(E.pdfs&&E.pdfs[0])api('/abrir',{ruta:E.pdfs[0],mostrar:true});else aviso('Todavía no hay un reporte: aparece al terminar una copia')}
+async function tick(){try{const e=await api('/estado');if(e.estado==='terminado'&&ACTIVO.includes(E.estado)&&e.pdfs&&e.pdfs.length)api('/abrir',{ruta:e.pdfs[0]});if(!(e.estado==='listo'&&E.estado==='error'))E=e;
   if(e.estado!=='listo'&&e.origenes&&e.origenes.length&&!O.length){O=e.origenes.map(o=>norm(o.ruta));D=(e.destinos||[]).map(d=>norm(d.ruta))}pintar()}catch(_){}}
-async function cargarDiscos(){if(activo())return;try{DISCOS=await api('/discos');pintar()}catch(_){}}
+async function cargarDiscos(){if(activo())return;try{DISCOS=await api('/discos');pintar();if(VISTA==='inicio')pintarDiscosInicio();if(VISTA==='nuevo'&&!ED)pintarDiscos()}catch(_){}}
 ['optS'].forEach(i=>$(i).onchange=pintar);
 
-(async()=>{try{const c=await api('/config');tema(c.tema||'oscuro')}catch(_){tema('oscuro')}
-  await cargarDiscos();await tick();setInterval(tick,600);setInterval(cargarDiscos,4000)})();
+// =====================================================================
+// Vistas nuevas (Bloque A). Datos de ejemplo: se conectan en la Fase 1.
+// =====================================================================
+let VISTA='inicio',PROY=null;
+function ir(v){
+  VISTA=v;
+  ['inicio','nuevo','copia','alertas','reporte'].forEach(x=>$('v'+x[0].toUpperCase()+x.slice(1)).classList.toggle('oculto',x!==v));
+  const enCopia=['copia','alertas','reporte'].includes(v);
+  $('marca').classList.toggle('oculto',v!=='inicio');
+  $('atras').classList.toggle('oculto',v==='inicio');
+  $('atras').textContent=v==='alertas'||v==='reporte'?'← Copia':'← Proyectos';
+  $('atras').onclick=()=>ir(v==='alertas'||v==='reporte'?'copia':'inicio');
+  $('vl').classList.toggle('oculto',!enCopia);
+  $('titulo').classList.toggle('oculto',v==='inicio');
+  const nom=PROY?PROY.nombre:'Copia en curso';
+  $('titulo').textContent=v==='nuevo'?'Nuevo proyecto':v==='reporte'?'Reporte · '+nom:nom;
+  $('diaSel').classList.toggle('oculto',v!=='copia'||!PROY);
+  $('diaTxt').classList.toggle('oculto',v!=='alertas'||!PROY);
+  $('lnkAl').classList.toggle('oculto',v!=='copia');
+  $('lnkRep').classList.toggle('oculto',v!=='copia');
+  $('repBtns').classList.toggle('oculto',v!=='reporte');
+  if(PROY)pintarDiaSel();
+  if(v==='inicio')pintarInicio();
+  if(v==='alertas')pintarAlertas();
+  if(v==='reporte')pintarReporte();
+  pintar();
+}
+let DIA=0;
+function fechasDe(p){if(p.fechas&&p.fechas.length)return p.fechas;const f=[];const d=new Date();d.setDate(d.getDate()-(p.dia?p.dia-1:0));for(let i=0;i<p.dias;i++){f.push(iso(d));d.setDate(d.getDate()+1)}return f}
+function etiquetaDia(f,i){const d=new Date(f+'T12:00:00');return `DÍA ${String(i+1).padStart(2,'0')} · ${d.toLocaleDateString('es',{weekday:'short'}).replace('.','')} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`}
+function pintarDiaSel(){const f=fechasDe(PROY);if(DIA>=f.length)DIA=0;
+  $('diaSel').innerHTML=f.map((x,i)=>`<option value="${i}" ${i===DIA?'selected':''}>${etiquetaDia(x,i)}</option>`).join('');
+  $('diaTxt').textContent=etiquetaDia(f[DIA],DIA)}
+let tAviso;
+function aviso(t){const a=$('aviso');a.textContent=t;a.classList.add('ver');clearTimeout(tAviso);tAviso=setTimeout(()=>a.classList.remove('ver'),2600)}
+function pronto(f){aviso(`Esta función llega en la Fase ${f}`)}
+const miles=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const limpio=v=>String(v).trim().toUpperCase().replace(/[\/\\:*?"<>|]/g,'').replace(/\s+/g,'_');
+
+// ---------- 1 · Inicio
+let PROYECTOS=[
+  {nombre:'PERLA_TITAN',estado:'curso',dia:2,dias:3,apartados:['TVC · ARRI Alexa Mini LF','DIGITAL · Sony FX6','AUDIO · Sound Devices MixPre'],tarjetas:14,tam:'2,4 TB',clips:612,alertas:0,fecha:'Última copia: hoy 11:42'},
+  {nombre:'CAMPANA_VERANO',estado:'completo',dias:2,apartados:['TVC · RED V-Raptor','AUDIO · Zoom F8n'],tarjetas:9,tam:'3,1 TB',clips:288,alertas:1,aceptadas:true,fecha:'28/11/2026'},
+  {nombre:'DOCUMENTAL_COSTA',estado:'completo',dias:5,apartados:[],tarjetas:31,tam:'6,8 TB',clips:1204,fecha:'02/11/2026'}];
+function pintarInicio(){
+  $('listaP').innerHTML=PROYECTOS.map((p,i)=>{
+    const cur=p.estado!=='completo';
+    const chip=p.estado==='curso'?`● Día ${p.dia} de ${p.dias} en curso`:p.estado==='nuevo'?`● Nuevo · ${p.dias} ${p.dias>1?'días':'día'}`:`✓ Completo · ${p.dias} días`;
+    const al=p.alertas===undefined?'':`<span><b class="${p.alertas?'w':'g'}">${p.alertas}</b> ${p.alertas===1?(p.aceptadas?'alerta aceptada':'alerta'):(p.aceptadas?'alertas aceptadas':'alertas')}</span>`;
+    return `<div class="proy-w"><button class="proy ${cur?'cur':''}" onclick="abrir(${i})">
+      <div class="pc-f"><div class="pc-n">${esc(p.nombre)}</div><span class="chip ${cur?'':'ok'}">${chip}</span></div>
+      ${p.apartados.length?`<div class="tags">${p.apartados.map(a=>`<span>${esc(a)}</span>`).join('')}</div>`:''}
+      <div class="pc-s"><span><b>${p.tarjetas}</b> tarjetas</span><span><b>${esc(p.tam)}</b> copiados</span><span><b>${miles(p.clips)}</b> clips</span>${al}<span class="fe">${esc(p.fecha)}</span></div>
+    </button><button class="proy-del" aria-label="Eliminar ${esc(p.nombre)}" onclick="borrar(${i})">Eliminar</button></div>`}).join('')||'<div class="vacioP">No hay proyectos. Crea uno con “+ Nuevo proyecto”.</div>';
+  pintarDiscosInicio();
+}
+function guardarP(){api('/config',{proyectos:PROYECTOS}).catch(()=>{})}
+function borrar(i){const p=PROYECTOS[i];
+  if(p===PROY&&activo()){aviso('No se puede eliminar mientras se está copiando');return}
+  if(!confirm(`¿Eliminar el proyecto ${p.nombre} de la lista?\n\nEl material ya copiado en los discos no se toca.`))return;
+  PROYECTOS.splice(i,1);if(PROY===p)PROY=null;guardarP();pintarInicio();aviso(`${p.nombre} eliminado`)}
+function pintarDiscosInicio(){
+  $('iniDiscos').innerHTML=DISCOS.length?DISCOS.map(d=>`<div class="dfila"><span>${esc(d.nombre)}</span><span style="color:var(--mut)">${fmt(d.libre)} libres</span></div>`).join('')
+    :'<div style="font-size:13px;color:var(--mut)">No hay discos externos conectados</div>'}
+function abrir(i){PROY=PROYECTOS[i];DIA=PROY.dia?PROY.dia-1:0;ir('copia')}
+
+// ---------- 2 · Nuevo proyecto
+const CAMARAS=['ARRI Alexa Mini LF','ARRI Alexa Mini','ARRI Alexa 35','RED V-Raptor','RED Komodo','Sony FX6','Sony FX3','Sony Venice 2','Canon C70','Blackmagic URSA','Sound Devices MixPre-10','Sound Devices 833','Zoom F8n'];
+let NP,ED=null;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function masDia(s){const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+1);return iso(d)}
+const nomDia=i=>(NP.fmt||'DIA_')+String(i+1).padStart(2,'0');
+function nuevo(){
+  const m=new Date();m.setDate(m.getDate()+1);const f=[iso(m)];f.push(masDia(f[0]));f.push(masDia(f[1]));
+  NP={nombre:'',fechas:f,orden:'adt',fmt:'DIA_',c1:'',c2:[],
+    apartados:[{nombre:'TVC',audio:false,camaras:['ARRI Alexa Mini LF','ARRI Alexa Mini']},{nombre:'DIGITAL',audio:false,camaras:['Sony FX6']},{nombre:'AUDIO',audio:true,camaras:['Sound Devices MixPre-10']}],
+    extras:[{nombre:'REPORTES',hijos:['ALERTAS_CAMARA'],fijo:true}]};
+  ED=null;$('npNombre').value='';$('npNombre').classList.remove('mal');$('npOrden').value='adt';$('npFmt').value='DIA_';
+  ir('nuevo');pintarNuevo();setTimeout(()=>$('npNombre').focus(),50);
+}
+function cambiaNombre(el){const p=el.selectionStart,v=el.value.toUpperCase().replace(/\s/g,'_').replace(/[\/\\:*?"<>|]/g,'');if(v!==el.value){el.value=v;el.setSelectionRange(p,p)}NP.nombre=v;el.classList.remove('mal');pintarArbol()}
+function dias(n){const f=NP.fechas;if(n>0&&f.length<60)f.push(masDia(f[f.length-1]));if(n<0&&f.length>1)f.pop();pintarDias();pintarArbol()}
+function fechaDia(i,v){if(v)NP.fechas[i]=v;pintarDias()}
+function pintarNuevo(){pintarDias();pintarAps();pintarDiscos();pintarArbol()}
+function pintarDias(){
+  $('npN').textContent=NP.fechas.length;
+  $('npDias').innerHTML=NP.fechas.map((f,i)=>{const d=new Date(f+'T12:00:00');const sem=d.toLocaleDateString('es',{weekday:'short'}).replace('.','');
+    const [a,m,dd]=f.split('-');
+    return `<div class="dia"><div class="t">${nomDia(i)}</div><label class="mono">${esc(sem)} ${dd}/${m}/${a}<span class="cal">▾</span><input type="date" value="${f}" aria-label="Fecha del ${nomDia(i)}" onclick="try{this.showPicker()}catch(_){}" onchange="fechaDia(${i},this.value)"></label></div>`}).join('');
+}
+function carpetaDe(ap){
+  if(ap.audio)return'carpeta: rollo de sonido';
+  const rollo=ap.camaras.filter(c=>/^(ARRI|RED)/.test(c)).length;
+  return!ap.camaras.length?'carpeta: TARJETA_01…':rollo===ap.camaras.length?'carpeta: rollo de cámara':rollo?'carpeta: rollo o TARJETA_##':'carpeta: TARJETA_01…';
+}
+function campoEd(clave,valor,ph,lista){return `<input class="ined" id="ined" data-k="${clave}" value="${esc(valor||'')}" placeholder="${esc(ph||'')}" ${lista?'list="lCam"':''} autocomplete="off" spellcheck="false" onkeydown="edTecla(event)" onblur="edOk()">`}
+function pintarAps(){
+  $('npAps').innerHTML=NP.apartados.map((a,i)=>`<div class="ap ${a.audio?'au':''}">
+    <div class="ap-h"><b>${esc(a.nombre)}</b><span>${carpetaDe(a)}</span></div>
+    ${a.camaras.map((c,j)=>`<div class="cam"><span>${esc(c)}</span><button class="x" aria-label="Quitar ${esc(c)}" onclick="quitaCam(${i},${j})">✕</button></div>`).join('')}
+    ${ED==='cam:'+i?campoEd('cam:'+i,'',a.audio?'Grabadora…':'Cámara…',true):`<button class="enlace" onclick="editar('cam:${i}')">+ Agregar ${a.audio?'grabadora':'cámara'}</button>`}
+  </div>`).join('')+`<datalist id="lCam">${CAMARAS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`;
+  $('npApNuevo').innerHTML=ED==='apn'?`<div style="display:flex;max-width:360px">${campoEd('apn','','Nombre del apartado (MAKING_OF, FOTOS…)')}</div>`
+    :`<button class="bdash" onclick="editar('apn')">+ Agregar apartado (Making of, Fotos, Drone…)</button>`;
+}
+function pintarDiscos(){
+  const vivos=DISCOS.map(d=>norm(d.ruta));NP.c1=vivos.includes(NP.c1)?NP.c1:'';NP.c2=NP.c2.filter(r=>vivos.includes(r)&&r!==NP.c1);
+  if(!DISCOS.length){$('npDiscos').innerHTML='<div class="dsel" style="color:var(--mut);font-size:13px">Conecta los discos de destino para crear las carpetas del proyecto en ellos. También puedes crear el proyecto sin discos.</div>';return}
+  const libre=r=>{const d=DISCOS.find(x=>norm(x.ruta)===r);return d?`<span class="salud" style="color:var(--mut)">${fmt(d.libre)} libres</span>`:''};
+  $('npDiscos').innerHTML=`<div class="dsel"><span class="c">COPIA 1 · SSD</span>
+      <select class="sel" style="flex:1" aria-label="Disco de Copia 1" onchange="NP.c1=this.value;pintarDiscos()"><option value="">— Elegir disco —</option>${DISCOS.map(d=>`<option value="${esc(norm(d.ruta))}" ${norm(d.ruta)===NP.c1?'selected':''}>${esc(d.nombre)}</option>`).join('')}</select>${libre(NP.c1)}</div>
+    <div class="dsel"><span class="c">COPIA 2 · HDD</span>${DISCOS.filter(d=>norm(d.ruta)!==NP.c1).map(d=>{const r=norm(d.ruta),on=NP.c2.includes(r);return `<button class="tog ${on?'on':''}" aria-pressed="${on}" onclick='togHdd(${JSON.stringify(r)})'>${esc(d.nombre)}</button>`}).join('')||'<span style="font-size:13px;color:var(--mut)">No hay otro disco conectado</span>'}</div>`;
+}
+function togHdd(r){NP.c2=NP.c2.includes(r)?NP.c2.filter(x=>x!==r):[...NP.c2,r];pintarDiscos()}
+function carpetasNP(){
+  const raiz=NP.nombre,dl=NP.fechas.map((_,i)=>nomDia(i)),out=[raiz];
+  if(NP.orden==='adt')NP.apartados.forEach(a=>{out.push(`${raiz}/${a.nombre}`);dl.forEach(d=>out.push(`${raiz}/${a.nombre}/${d}`))});
+  else dl.forEach(d=>{out.push(`${raiz}/${d}`);NP.apartados.forEach(a=>out.push(`${raiz}/${d}/${a.nombre}`))});
+  NP.extras.forEach(x=>{out.push(`${raiz}/${x.nombre}`);x.hijos.forEach(h=>out.push(`${raiz}/${x.nombre}/${h}`))});
+  return out;
+}
+function quitaCam(i,j){NP.apartados[i].camaras.splice(j,1);pintarAps()}
+function quitaAp(i){NP.apartados.splice(i,1);ED=null;pintarAps();pintarArbol()}
+function quitaEx(i){NP.extras.splice(i,1);pintarArbol()}
+function editar(k){ED=k;pintarAps();pintarArbol();const e=$('ined');if(e){e.focus();e.select()}}
+function edTecla(ev){if(ev.key==='Enter'){ev.preventDefault();edOk()}else if(ev.key==='Escape'){ED=null;pintarAps();pintarArbol()}}
+function edOk(){
+  const e=$('ined');if(!e||!ED||e.dataset.k!==ED)return;
+  const k=ED,raw=e.value.trim(),v=limpio(raw);ED=null;
+  if(k==='apn'&&v)NP.apartados.push({nombre:v,audio:/AUDIO|SONIDO/.test(v),camaras:[]});
+  else if(k.startsWith('ap:')&&v)NP.apartados[+k.slice(3)].nombre=v;
+  else if(k.startsWith('cam:')&&raw)NP.apartados[+k.slice(4)].camaras.push(raw);
+  else if(k==='exn'&&v)NP.extras.push({nombre:v,hijos:[]});
+  else if(k.startsWith('ex:')&&v)NP.extras[+k.slice(3)].nombre=v;
+  else if(k.startsWith('exh:')&&v)NP.extras[+k.slice(4)].hijos[0]=v;
+  pintarAps();pintarArbol();
+}
+const IC_CARPETA='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--mut)" stroke-width="2" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 6h6l2 2h10v11H3z"/></svg>';
+function nodo(nivel,txt,cls,clave,ren,quit){
+  const pad=6+nivel*16;
+  if(clave&&ED===clave)return `<div class="fol" style="padding-left:${pad}px">${IC_CARPETA}${campoEd(clave,txt.replace(/\/$/,''))}</div>`;
+  return `<div class="fol" style="padding-left:${pad}px">${IC_CARPETA}<span class="nm ${cls}">${esc(txt)}</span>${ren?`<button class="ic" aria-label="Renombrar ${esc(txt)}" onclick="${ren}">✎</button>`:''}${quit?`<button class="ic" aria-label="Quitar ${esc(txt)}" onclick="${quit}">✕</button>`:''}</div>`;
+}
+function pintarArbol(){
+  const dl=NP.fechas.map((_,i)=>nomDia(i));
+  const resumen=l=>l.length>4?`${l.slice(0,3).join(' · ')} … ${l[l.length-1]}`:l.join(' · ');
+  let h=nodo(0,(NP.nombre||'PROYECTO')+'/','raiz','',"$('npNombre').focus()");
+  if(NP.orden==='adt')NP.apartados.forEach((a,i)=>{h+=nodo(1,a.nombre+'/','','ap:'+i,`editar('ap:${i}')`,`quitaAp(${i})`)+nodo(2,resumen(dl),'hijo')});
+  else dl.forEach(d=>{h+=nodo(1,d+'/','')+nodo(2,resumen(NP.apartados.map(a=>a.nombre)),'hijo')});
+  NP.extras.forEach((x,i)=>{h+=nodo(1,x.nombre+'/','','ex:'+i,`editar('ex:${i}')`,x.fijo?'':`quitaEx(${i})`);
+    x.hijos.forEach(c=>h+=nodo(2,c+'/','','exh:'+i,`editar('exh:${i}')`))});
+  h+=ED==='exn'?`<div class="fol" style="padding-left:22px">${IC_CARPETA}${campoEd('exn','','PROXIES, EXPORTS, LUTS…')}</div>`
+    :`<div style="padding:4px 6px 4px 22px"><button class="enlace" onclick="editar('exn')">+ Agregar carpeta (Proxies, Exports, LUTs…)</button></div>`;
+  $('npArbol').innerHTML=h;
+  if(ED&&$('ined')&&document.activeElement!==$('ined'))$('ined').focus();
+}
+async function crear(){
+  if(ED)edOk();
+  if(!NP.nombre){$('npNombre').classList.add('mal');$('npNombre').focus();aviso('Ponle un nombre al proyecto');return}
+  if(PROYECTOS.some(p=>p.nombre===NP.nombre)){$('npNombre').classList.add('mal');$('npNombre').focus();aviso('Ya hay un proyecto con ese nombre');return}
+  if(!NP.apartados.length){aviso('Agrega al menos un apartado');return}
+  const dsk=[NP.c1,...NP.c2].filter(Boolean);let msg='Proyecto creado';
+  if(dsk.length){
+    const r=await api('/crear_carpetas',{discos:dsk,carpetas:carpetasNP()});
+    if(!r.ok&&!r.discos.length){aviso('No se pudieron crear las carpetas: '+r.errores.join(' · '));return}
+    msg=`Proyecto creado · carpetas listas en ${r.discos.join(', ')}`+(r.errores.length?` · Falló: ${r.errores.join(' · ')}`:'');
+  }
+  const nomD=r=>{const d=DISCOS.find(x=>norm(x.ruta)===r);return d?d.nombre:nombre(r)};
+  PROY={nombre:NP.nombre,estado:'nuevo',dia:1,dias:NP.fechas.length,fechas:[...NP.fechas],apartados:NP.apartados.map(a=>a.camaras.length?`${a.nombre} · ${a.camaras.join(', ')}`:a.nombre),
+    discos:dsk.map(nomD),tarjetas:0,tam:'0 GB',clips:0,alertas:0,fecha:'Creado '+new Date().toLocaleDateString('es')};
+  PROYECTOS.unshift(PROY);guardarP();DIA=0;ir('copia');aviso(msg);
+}
+
+// ---------- 4 · Alertas (ejemplo)
+const ALERTAS=[
+  {tipo:'FRAME DAÑADO',w:false,clip:'A014C019_261213_R1AB.mxf',cam:'ARRI Alexa Mini LF',dest:'TVC/DIA_02/A014',tc:'TC 13:48:02:21 · frame 1.893',
+   fr:['linear-gradient(160deg,#3b4a63,#2a3447)','linear-gradient(#2a3447 0 38%,#3ED07D 38% 56%,#D946EF 56% 66%,#2a3447 66%)','linear-gradient(160deg,#3b4a63,#2a3447)'],lbl:'frame con error',
+   txt:'No se pudo decodificar el frame. El MD5 coincide con la tarjeta: el error viene de la grabación.',ok:'Aceptar y continuar'},
+  {tipo:'POSIBLE GLITCH',w:true,clip:'A014C026_261213_R1AB.mxf',cam:'ARRI Alexa Mini LF',dest:'TVC/DIA_02/A014',tc:'TC 14:22:08:13 · frame 412',
+   fr:['linear-gradient(160deg,#3b4a63,#2a3447)','#F1F4F9','linear-gradient(160deg,#3b4a63,#2a3447)'],lbl:'frame casi blanco',
+   txt:'Un frame aislado cambia de golpe y vuelve. Puede ser un flash o un glitch: revisa la captura.',ok:'Aceptar: es un flash'}];
+function pintarAlertas(){
+  const pend=ALERTAS.filter(a=>!a.aceptada).length;
+  $('listaAl').innerHTML=ALERTAS.map((a,i)=>`<div class="clip ${a.w?'w':''}" style="${a.aceptada?'opacity:.55':''}">
+    <div class="clip-h"><span class="tagE">${a.tipo}</span><span class="mono" style="font-size:15px">${esc(a.clip)}</span><span style="font-size:13px;color:var(--mut)">${esc(a.cam)} · ${esc(a.dest)}</span><span class="tc mono">${esc(a.tc)}</span></div>
+    <div class="clip-b">${a.fr.map((f,j)=>`<div class="fr ${j===1?'mal':''}" style="background:${f}"><span>${j===0?'frame anterior':j===1?a.lbl:'frame siguiente'}</span></div>`).join('')}
+      <div class="clip-a"><span>${esc(a.txt)}</span>${a.aceptada?'<b style="color:var(--ok);font-size:13px">✓ Aceptado</b>':`<button class="bpri" onclick="pronto(2)">Volver a copiar y revisar</button><button class="bsec" onclick="aceptarAl(${i})">${esc(a.ok)}</button>`}</div></div>
+  </div>`).join('');
+  $('bEt2').disabled=pend>0;$('bEt2').textContent=pend?`Iniciar Etapa 2 (${pend} pendiente${pend>1?'s':''})`:'Iniciar Etapa 2';
+  $('bEt2').onclick=()=>pronto(1);
+  $('lnkAl').textContent=pend?`${pend} alerta${pend>1?'s':''} (ejemplo) →`:'Alertas (ejemplo) →';
+}
+function aceptarAl(i){ALERTAS[i].aceptada=true;pintarAlertas()}
+
+// ---------- 5 · Reporte (ejemplo)
+const GR=['#3b4a63','#5a4a3a','#3a4a3a','#4a3a5a','#2f4a55'];
+const REP={TVC:{DIA_01:{A012:5,A013:4,A011:3},DIA_02:{A014:5}},DIGITAL:{DIA_01:{TARJETA_01:4,TARJETA_02:3},DIA_02:{TARJETA_01:4,TARJETA_02:3,TARJETA_03:5}},AUDIO:{DIA_01:{TARJETA_01:3},DIA_02:{TARJETA_01:3,TARJETA_02:3}}};
+let RSEL=['TVC','DIA_02','A014'];
+function pintarReporte(){
+  const nav=Object.entries(REP).map(([ap,ds])=>`<div class="g">${ap}</div>`+Object.entries(ds).map(([d,ts])=>{const k=Object.keys(ts);
+    return k.map(t=>{const on=RSEL.join()===[ap,d,t].join();return `<button class="${on?'on':''}" onclick='RSEL=${JSON.stringify([ap,d,t])};pintarReporte()'>${d} · ${t}</button>`}).join('')}).join('')).join('');
+  $('rside').innerHTML=`<button onclick="pronto(3)">Resumen</button>${nav}<div class="sep2" style="margin:12px 0"></div><button onclick="ir('alertas')">Alertas para cámara · <span style="color:var(--warn)">${ALERTAS.filter(a=>!a.aceptada).length}</span></button>`;
+  const T=(k,v,c)=>`<div class="tile"><div class="k">${k}</div><div class="v" style="${c?'color:var(--'+c+')':''}">${v}</div></div>`;
+  $('rTiles').innerHTML=T('TARJETAS','14')+T('CLIPS','612')+T('PESO TOTAL','2,4 TB')+T('COPIAS','3 · MD5 OK','ok')+T('ALERTAS','3','warn');
+  const [ap,d,t]=RSEL,n=REP[ap][d][t],audio=ap==='AUDIO';
+  let filas='';
+  for(let i=0;i<n;i++){const g=GR[(i+t.length)%GR.length],tc=`14:${String(5+i*7).padStart(2,'0')}:${String((i*17)%60).padStart(2,'0')}:${String((i*7)%24).padStart(2,'0')}`,dur=`${1+i%2}:${String((i*23+9)%60).padStart(2,'0')}`;
+    const est=i===2?`<b style="color:var(--warn)">${audio?'! saturación Lav2':'! glitch aceptado'}</b>`:'<b style="color:var(--ok)">✓ OK</b>';
+    filas+=audio?`<tr><td class="mono">T${String(14+i).padStart(3,'0')}_SC12_TK0${i+1}.WAV</td><td class="mono">${tc}</td><td>${dur}</td><td>48 kHz · 24 bit</td><td>8 · Boom, Lav1–3</td><td>12 / ${i+1}</td><td class="e">${est}</td></tr>`
+    :`<tr><td><div class="thumbs">${[0,1,2].map(j=>`<i style="background:${i===2&&j===1?'#F1F4F9':g};opacity:${.75+j*.1}"></i>`).join('')}</div></td><td class="mono">${t.startsWith('A')?t:'C'}C0${24+i}</td><td class="mono">${tc}</td><td>${dur}</td><td>${ap==='TVC'?'ARRIRAW 4.5K':'XAVC-I 4K'} · 23,976</td><td>${i<2?800:1280}</td><td>${i<2?'5600K':'4300K'}</td><td>172,8°</td><td class="t">${ap==='TVC'?'Signature Prime '+(35+i*5)+'mm':'Sony G 24-70'}</td><td class="e">${est}</td></tr>`}
+  const cab=audio?'<th>ARCHIVO</th><th>TC INICIO</th><th>DUR.</th><th>FORMATO</th><th>CANALES</th><th>ESC / TOMA</th><th class="e">ESTADO</th>'
+    :'<th>FRAMES</th><th>CLIP</th><th>TC INICIO</th><th>DUR.</th><th>FORMATO · FPS</th><th>ISO</th><th>WB</th><th>SHUT.</th><th>LENTE</th><th class="e">ESTADO</th>';
+  $('rTablas').innerHTML=`<div class="tabla"><h3>${ap} · ${d} · ${t}<small>${audio?'Sound Devices MixPre-10':ap==='TVC'?'ARRI Alexa Mini LF':'Sony FX6'} · ${n} ${audio?'archivos':'clips'} · datos de ejemplo</small></h3><table><thead><tr>${cab}</tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+
+(async()=>{try{const c=await api('/config');tema(c.tema||'oscuro');if(Array.isArray(c.proyectos))PROYECTOS=c.proyectos}catch(_){tema('oscuro')}
+  await cargarDiscos();await tick();ir(activo()?'copia':'inicio');setInterval(tick,600);setInterval(cargarDiscos,4000)})();
 </script>
 </body>
 </html>

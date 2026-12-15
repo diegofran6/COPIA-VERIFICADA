@@ -141,6 +141,21 @@ def frames_video(ruta, carpeta, base, n=3, lado=520):
                 info["dur"] = dur
             except Exception:  # noqa: BLE001
                 pass
+        if not dur:  # sin ffprobe: la duración sale de "ffmpeg -i"
+            try:
+                o = subprocess.run([ff, "-hide_banner", "-i", ruta], capture_output=True, text=True, timeout=60).stderr
+                m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", o)
+                if m:
+                    dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+                    info["dur"] = dur
+                m = re.search(r"Video: .*?(\d{3,5})x(\d{3,5})", o)
+                if m and "res" not in info:
+                    info["res"] = f"{m.group(1)}×{m.group(2)}"
+                m = re.search(r"([\d.]+) fps", o)
+                if m and "fps" not in info:
+                    info["fps"] = round(float(m.group(1)), 3)
+            except Exception:  # noqa: BLE001
+                pass
         salidas = []
         for i, frac in enumerate([0.1, 0.5, 0.9][:n]):
             out = os.path.join(carpeta, f"{base}_{i}.jpg")

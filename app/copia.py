@@ -424,6 +424,31 @@ def discos():
     return out
 
 
+def crear_carpetas(rutas_discos, carpetas):
+    """Crea la estructura del proyecto en cada disco elegido. Solo en discos conectados y rutas relativas limpias."""
+    validos = {os.path.normpath(d["ruta"]) for d in discos()}
+    limpias = []
+    for c in carpetas:
+        partes = [p for p in str(c).replace("\\", "/").split("/") if p]
+        if partes and all(p not in (".", "..") and ":" not in p for p in partes):
+            limpias.append(os.path.join(*partes))
+    hechos, errores = [], []
+    for raiz in rutas_discos:
+        raiz = os.path.normpath(str(raiz))
+        if raiz not in validos:
+            errores.append(f"{nombre_volumen(raiz)}: no está conectado")
+            continue
+        try:
+            for c in limpias:
+                os.makedirs(os.path.join(raiz, c), exist_ok=True)
+            hechos.append(nombre_volumen(raiz))
+            log.info(f"Estructura creada en {raiz}: {len(limpias)} carpetas")
+        except OSError as e:
+            errores.append(f"{nombre_volumen(raiz)}: {e.strerror or e}")
+            log.exception(f"No se pudo crear la estructura en {raiz}")
+    return {"ok": not errores, "discos": hechos, "errores": errores, "carpetas": len(limpias)}
+
+
 def leer_config():
     try:
         with open(CONFIG, encoding="utf-8") as f:
@@ -502,6 +527,8 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/elegir":
             rutas = elegir_carpeta(data.get("prompt", "Elige una carpeta"), data.get("varias", False))
             self._json({"rutas": rutas})
+        elif self.path == "/crear_carpetas":
+            self._json(crear_carpetas(data.get("discos", []), data.get("carpetas", [])))
         elif self.path == "/info":
             out = []
             for r in data.get("rutas", []):
