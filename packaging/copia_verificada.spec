@@ -22,7 +22,7 @@ for nombre in ("ffmpeg", "ffprobe"):
     else:
         print(f"AVISO: no se encontró {p}; la app usará el ffmpeg del sistema si existe")
 
-datos = [(os.path.join(APP, "ui.html"), "."), (os.path.join(APP, "fuentes"), "fuentes")]
+datos = [(os.path.join(APP, "ui.html"), "."), (os.path.join(APP, "fuentes"), "fuentes"), (os.path.join(APP, "img"), "img")]
 licencias = os.path.join(RAIZ, "packaging", "licencias")
 if os.path.isdir(licencias):
     datos.append((licencias, "licencias"))

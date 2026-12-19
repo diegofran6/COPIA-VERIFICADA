@@ -6,6 +6,7 @@ import csv
 import errno
 import hashlib
 import json
+import queue
 import os
 import platform
 import re
@@ -18,6 +19,7 @@ import webbrowser
 from collections import deque
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import app_info  # noqa: E402
@@ -351,7 +353,7 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
         set_e(estado="escaneando", mensaje="Escaneando orígenes…", errores=[], reportes=[], pdfs=[], archivo="",
               trabajo_hecho=0, copiado=0, archivos_hechos=0, velocidad=0, restante=0, duracion=0, pausa="",
               origenes=info_o, destinos=info_d, actividad=[], verificar=verificar, etapas=etapas, etapa=1,
-              algoritmo=algoritmo, mhl=mhl,
+              algoritmo=algoritmo, mhl=mhl, miniaturas=[],
               e1=dict(e1), e2=dict(e2))
 
         listas = []
@@ -493,6 +495,12 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
                     hecho_txt = (f"{len(idx)}/{len(idx)} verificado" if verificar else "copiado")
                     actividad(os.path.basename(rel), ((f"respaldo {hecho_txt}" if num == 2 else hecho_txt) if bien else "ERROR"),
                               bien)
+                    if num == 1 and bien and os.path.splitext(rel)[1].lower() in VIDEO_MINI:
+                        clave = f"{nombres[i]}/{rel}"
+                        with LOCK:
+                            E.setdefault("miniaturas", []).append({"clave": clave, "clip": os.path.basename(rel),
+                                                                   "tarjeta": nombres[i], "url": None, "lista": False})
+                        MINI_COLA.put((dsts[d1[0]], origenes[i], clave))
                     if num == len([1] + ([2] if etapas else [])):
                         n_hechos += 1
                     set_e(errores=list(errores), archivos_hechos=n_hechos)
@@ -629,6 +637,8 @@ def trabajo(origenes, destinos, verificar, subcarpeta, hacer_pdf, rutas=None, pr
                         "destinos": [info_d[j]["nombre"] for j in hechos_d],
                         "respaldos": e2["estado"], "formatear": info_o[i].get("formatear", False),
                         "algoritmo": algoritmo,
+                        "miniaturas": {r: nombre_miniatura(os.path.join(bases[i][hechos_d[0]], r)) for r, _ in po["archivos"]
+                                       if os.path.splitext(r)[1].lower() in VIDEO_MINI},
                         "clips_meta": {r: {k: v for k, v in mm.items() if k not in ("fuente",)}
                                        for r, mm in (metas[i] if i < len(metas) else {}).items()}})
                 guardar_registro(proyecto["nombre"], reg)
@@ -755,6 +765,95 @@ def discos():
     return out
 
 
+# ------------------------------------------------------------------ miniaturas e íconos
+MINI_COLA = queue.Queue()
+VIDEO_MINI = {".mxf", ".mov", ".mp4", ".mts", ".avi", ".m4v"}
+_ALE = {}
+_ICONOS = {}
+
+
+def dir_miniaturas():
+    d = os.path.join(os.path.dirname(CONFIG), "miniaturas")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def nombre_miniatura(ruta):
+    return hashlib.md5(os.path.abspath(ruta).encode("utf-8")).hexdigest()[:20] + ".jpg"
+
+
+def _meta_ale(tarjeta, ruta):
+    import medios
+    if tarjeta not in _ALE:
+        ales = {}
+        for d, _, fs in os.walk(tarjeta):
+            for f in fs:
+                if f.lower().endswith(".ale"):
+                    ales.update(medios.leer_ale(os.path.join(d, f)))
+        _ALE[tarjeta] = ales
+    fila = _ALE[tarjeta].get(os.path.splitext(os.path.basename(ruta))[0])
+    return medios._arri_desde_ale(fila) if fila else {}
+
+
+def hacer_miniatura(ruta, tarjeta):
+    """Un frame (45 % del clip) en JPG, con prioridad baja para no frenar la copia."""
+    ff = app_info.ejecutable("ffmpeg")
+    if not ff:
+        return None
+    nombre = nombre_miniatura(ruta)
+    out = os.path.join(dir_miniaturas(), nombre)
+    if os.path.exists(out):
+        return nombre
+    import medios
+    m = _meta_ale(tarjeta, ruta) if tarjeta else {}
+    dur = m.get("dur") or medios.video_ffprobe(ruta).get("dur") or 2
+    vf = "scale=480:-2"
+    if "LOG" in str(m.get("gamma", "")).upper():  # LOG-C plano → look aproximado solo para la miniatura
+        vf = "eq=contrast=1.38:brightness=-0.04:saturation=1.45:gamma=0.92," + vf
+    extra = {}
+    if app_info.ES_WINDOWS:
+        extra["creationflags"] = 0x00004000 | 0x08000000  # BELOW_NORMAL_PRIORITY, sin ventana
+    else:
+        extra["preexec_fn"] = lambda: os.nice(10)
+    subprocess.run([ff, "-v", "error", "-y", "-ss", f"{dur * 0.45:.2f}", "-i", ruta, "-frames:v", "1",
+                    "-vf", vf, "-q:v", "4", out], capture_output=True, timeout=120, **extra)
+    return nombre if os.path.exists(out) else None
+
+
+def _trabajador_miniaturas():
+    while True:
+        ruta, tarjeta, clave = MINI_COLA.get()
+        try:
+            nombre = hacer_miniatura(ruta, tarjeta)
+        except Exception:  # noqa: BLE001
+            log.exception(f"Miniatura de {ruta}")
+            nombre = None
+        with LOCK:
+            for x in E.get("miniaturas", []):
+                if x["clave"] == clave:
+                    x["url"] = f"/miniatura/{nombre}" if nombre else None
+                    x["lista"] = True
+
+
+def icono_volumen(ruta):
+    """Ícono real del disco en macOS (el mismo del Finder), como PNG."""
+    if sys.platform != "darwin":
+        return None
+    if ruta in _ICONOS:
+        return _ICONOS[ruta]
+    png = None
+    try:
+        from AppKit import NSBitmapImageRep, NSPNGFileType, NSWorkspace
+        img = NSWorkspace.sharedWorkspace().iconForFile_(ruta)
+        img.setSize_((128, 128))
+        rep = NSBitmapImageRep.imageRepWithData_(img.TIFFRepresentation())
+        png = bytes(rep.representationUsingType_properties_(NSPNGFileType, None))
+    except Exception:  # noqa: BLE001
+        log.exception("Ícono del disco")
+    _ICONOS[ruta] = png
+    return png
+
+
 # ------------------------------------------------------------------ proyectos
 MEDIOS = {".mxf", ".mov", ".mp4", ".ari", ".r3d", ".braw", ".crm", ".mts", ".wav", ".bwf"}
 RE_TARJETA = re.compile(r"^TARJETA_(\d+)$")
@@ -788,6 +887,17 @@ def guardar_registro(nombre, reg):
     os.replace(tmp, archivo_registro(nombre))
 
 
+def portadas(cs, n=3):
+    """Hasta n miniaturas repartidas entre las tarjetas del proyecto (la más reciente primero)."""
+    listas = [[m for m in sorted((c.get("miniaturas") or {}).values())
+               if os.path.exists(os.path.join(dir_miniaturas(), m))] for c in reversed(cs)]
+    out, k = [], 0
+    while len(out) < n and any(k < len(l) for l in listas):
+        out += [l[k] for l in listas if k < len(l)]
+        k += 1
+    return [f"/miniatura/{m}" for m in out[:n]]
+
+
 def stats_proyectos():
     out = {}
     for f in os.listdir(dir_registros()):
@@ -804,7 +914,8 @@ def stats_proyectos():
         out[reg.get("nombre", f[:-5])] = {
             "tarjetas": len(cs), "bytes": sum(c.get("bytes", 0) for c in cs), "clips": sum(c.get("clips", 0) for c in cs),
             "errores": sum(c.get("errores", 0) for c in cs), "dia": max(c.get("dia", 0) for c in cs) + 1,
-            "ultima": max(c.get("fecha", "") for c in cs)}
+            "ultima": max(c.get("fecha", "") for c in cs),
+            "portadas": portadas(cs)}
     return out
 
 
@@ -931,6 +1042,14 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def _binario(self, datos, tipo):
+        self.send_response(200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(datos)))
+        self.send_header("Cache-Control", "max-age=3600")
+        self.end_headers()
+        self.wfile.write(datos)
+
     def _json(self, obj, code=200):
         b = json.dumps(obj).encode()
         self.send_response(code)
@@ -965,6 +1084,25 @@ class H(BaseHTTPRequestHandler):
             self._json(e)
         elif self.path == "/proyectos_stats":
             self._json(stats_proyectos())
+        elif self.path.startswith("/registro?"):
+            q = parse_qs(urlparse(self.path).query)
+            self._json(leer_registro((q.get("nombre") or [""])[0]))
+        elif self.path.startswith("/miniatura/") or self.path.startswith("/img/"):
+            nombre = os.path.basename(urlparse(self.path).path)
+            carpeta = dir_miniaturas() if self.path.startswith("/miniatura/") else os.path.join(AQUI, "img")
+            ruta = os.path.join(carpeta, nombre)
+            if re.fullmatch(r"[\w.-]+\.(jpg|png)", nombre) and os.path.isfile(ruta):
+                with open(ruta, "rb") as f:
+                    self._binario(f.read(), "image/jpeg" if nombre.endswith(".jpg") else "image/png")
+            else:
+                self._json({}, 404)
+        elif self.path.startswith("/icono?"):
+            ruta = (parse_qs(urlparse(self.path).query).get("r") or [""])[0]
+            png = icono_volumen(ruta) if ruta and os.path.isdir(ruta) else None
+            if png:
+                self._binario(png, "image/png")
+            else:
+                self._json({}, 404)
         elif self.path == "/discos":
             self._json(discos())
         elif self.path == "/config":
@@ -1102,6 +1240,7 @@ def traer_config_anterior():
 
 def main():
     registro.configurar()
+    threading.Thread(target=_trabajador_miniaturas, daemon=True).start()
     traer_config_anterior()
     srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"

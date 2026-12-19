@@ -249,23 +249,80 @@ input,select{font:inherit}
 .aviso{position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);background:var(--card2);color:var(--tx);border:1px solid var(--line2);border-radius:10px;padding:11px 18px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:9}
 .aviso.ver{opacity:1;transform:translate(-50%,0)}
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+/* ================= Diseño R2 ================= */
+body[data-tema=oscuro]{--bg:#0A0B0D;--side:#0A0B0D;--card:#121419;--card2:#181B22;--line:#20242C;--line2:#2A2F3A;--track:#242934;--tx:#F1F2F4;--tx2:#C9CDD4;--mut:#8B919C;--err:#F87171;--ok:#34D399;--blue:#5B8CFF;--sky:#5B8CFF;--btn:#3B6EF0;--btnok:#16A34A;--on:#1C2028;--warn:#FBBF24;--guia:#111A2C;--guiab:#22345A}
+body[data-tema=claro]{--bg:#F3F4F7;--side:#F3F4F7;--card:#FFFFFF;--card2:#F1F3F7;--line:#E3E6EC;--line2:#CDD3DD;--track:#E4E8EF;--tx:#14161A;--tx2:#3A404A;--mut:#5B6270;--err:#C4281C;--ok:#15803D;--blue:#2F62E0;--sky:#2F62E0;--btn:#2F62E0;--btnok:#15803D;--on:#FFFFFF;--warn:#A86400;--guia:#E9F0FF;--guiab:#C9D8FA}
+.top{border-bottom:none;background:var(--bg);padding:0 24px}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin:0 auto}
+.tabs button{background:none;border:none;color:var(--mut);padding:8px 18px;border-radius:9px;font-size:14px;font-weight:600}
+.tabs button:hover{color:var(--tx)}
+.tabs button.on{background:var(--on);color:var(--tx);box-shadow:0 0 0 1px var(--line2)}
+.tabs .nb{color:var(--warn);margin-left:4px}
+.guia{margin:2px 24px 0;display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:14px;background:var(--guia);border:1px solid var(--guiab);font-size:14.5px;flex:none}
+.guia .p{width:10px;height:10px;border-radius:50%;background:var(--main);box-shadow:0 0 0 4px color-mix(in srgb,var(--main) 25%,transparent);flex:none}
+.guia .d{color:var(--mut)}
+.pend{margin:12px 24px 0}
+.card,.panel{border-radius:18px}
+main{padding:16px 24px 20px}
+.cols{grid-template-columns:minmax(0,1fr) 280px minmax(0,1fr)}
+.disco{background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:10px 12px}
+.disco.o{border-color:var(--line2)}
+.disco.act{border-color:var(--main);box-shadow:0 0 0 1px var(--main)}
+.disco .dev{width:52px;height:52px;flex:none;margin:-4px 0;object-fit:contain}
+.disco .nom{font-size:15px;font-weight:700}
+.abajo{grid-template-columns:360px minmax(0,1fr) 330px}
+.top button,.top a{white-space:nowrap}
+#titulo{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;overflow-y:auto;min-height:0;align-content:start}
+.th{position:relative;border-radius:10px;overflow:hidden;background:var(--card2);aspect-ratio:16/9}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th span{position:absolute;left:7px;bottom:5px;right:7px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th b{position:absolute;right:6px;top:6px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:rgba(19,38,31,.92);color:#34D399}
+.th.sin{display:flex;align-items:center;justify-content:center}
+.th.sin span{color:var(--mut);text-shadow:none}
+.proy{display:grid;grid-template-columns:250px minmax(0,1fr) auto;gap:18px;align-items:center;padding:14px;border-radius:18px;cursor:default}
+.proy:hover{border-color:var(--line)}
+.portadas{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:6px;height:104px}
+.portadas>*{width:100%;height:100%;object-fit:cover;border-radius:8px;background:var(--card2);min-height:0}
+.portadas>:first-child{grid-row:span 2}
+.portadas .vac{display:flex;align-items:center;justify-content:center}
+.portadas .vac img{width:44px;height:44px;object-fit:contain;background:none}
+.pc-info{display:flex;flex-direction:column;gap:10px;min-width:0}
+.pc-n{font-size:20px;font-weight:800}
+.pc-btns{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.pc-btns .bpri,.pc-btns .bsec{padding:10px 16px;font-size:13.5px}
+.lnkdel{background:none;border:none;color:var(--mut);font-size:12.5px;padding:4px}
+.lnkdel:hover{color:var(--err)}
+.devrow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--card2);border:1px solid var(--line)}
+.devrow img{width:52px;height:52px;flex:none;margin:-4px 0;object-fit:contain}
+.devrow .n{font-weight:700;font-size:14.5px}.devrow .d{font-size:12.5px;color:var(--mut)}
+.rside button img{width:30px;height:30px;object-fit:contain;flex:none}
+.rside button{display:flex;align-items:center;gap:10px}
+.tabla td img{width:88px;aspect-ratio:16/9;object-fit:cover;border-radius:5px;display:block;background:var(--card2)}
+.proy-w:hover .pc-s .fe,.proy-w:focus-within .pc-s .fe{margin-right:0}
 </style>
 </head>
 <body data-tema="oscuro">
 <div class="top">
   <button class="atras oculto" id="atras" onclick="ir('inicio')">← Proyectos</button>
-  <div class="marca" id="marca">
+  <div class="marca" id="marca" style="width:190px">
     <div class="logo"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><rect class="lg-o" x="8" y="30" width="26" height="40" rx="7" fill="none" stroke-width="6"/><circle class="lg-o2" cx="21" cy="60" r="3.5"/><rect class="lg-c" x="66" y="30" width="26" height="40" rx="7" fill="none" stroke-width="6"/><circle class="lg-c2" cx="79" cy="60" r="3.5"/><path d="M46 42l8 8-8 8" fill="none" stroke="var(--tx)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <h1>{{NOMBRE}}</h1>
   </div>
+  <nav class="tabs" id="tabs" aria-label="Secciones">
+    <button type="button" data-v="inicio" onclick="ir('inicio')">Proyectos</button>
+    <button type="button" data-v="copia" onclick="ir('copia')">Copia</button>
+    <button type="button" data-v="alertas" onclick="ir('alertas')">Alertas</button>
+    <button type="button" data-v="reporte" onclick="ir('reporte')">Reporte</button>
+  </nav>
   <div class="vline oculto" id="vl"></div>
   <h2 class="titulo oculto" id="titulo"></h2>
   <select class="diaSel oculto" id="diaSel" aria-label="Día de rodaje" onchange="DIA=+this.value;pintarDiaSel();redetectar()"></select>
   <span class="mono oculto" id="diaTxt" style="font-size:13px;color:var(--mut)"></span>
-  <div style="flex:1"></div>
   <button class="lnk w oculto" id="lnkAl" onclick="ir('alertas')">Alertas (ejemplo) →</button>
   <button class="lnk oculto" id="lnkRep" onclick="ir('reporte')">Ver reporte del proyecto</button>
-  <div class="oculto" id="repBtns" style="display:flex;gap:10px">
+  <div class="oculto" id="repBtns" style="display:flex;gap:10px;align-items:center">
     <button class="bsec" style="padding:9px 14px;font-size:13px" onclick="mostrarPdf()">Mostrar en Finder</button>
     <button class="bsec" style="padding:9px 14px;font-size:13px" onclick="abrirPdf(true)">PDF del día</button>
     <button class="bpri" style="padding:9px 14px;font-size:13px" onclick="pronto(3)">Exportar PDF del proyecto</button>
@@ -277,6 +334,7 @@ input,select{font:inherit}
   </div>
 </div>
 
+<div class="guia" id="guia" role="status"><span class="p"></span><span id="guiaT"></span></div>
 <div class="pend oculto" id="pend" role="status"></div>
 <!-- ========== 1 · INICIO (datos de ejemplo) -->
 <section class="vista ini oculto" id="vInicio">
@@ -302,7 +360,7 @@ input,select{font:inherit}
       <div class="dfila" style="font-size:12px;color:var(--mut)"><span>Revisado hoy 09:12 · cada semana</span><button class="enlace" onclick="pronto(3)">Buscar ahora</button></div>
     </div>
     <div class="panel" style="gap:12px">
-      <div class="cap f"><span>DISCOS CONECTADOS</span><span class="ej">salud en la Fase 3</span></div>
+      <div class="cap f"><span>CONECTADO AHORA</span><span class="ej">salud en la Fase 3</span></div>
       <div id="iniDiscos" style="display:flex;flex-direction:column;gap:12px"></div>
     </div>
   </div>
@@ -384,6 +442,10 @@ input,select{font:inherit}
       <div class="sep"></div>
       <div class="actual mono" id="actual"><span>·</span><span>Sin copia en curso</span></div>
     </div>
+    <div class="card mini">
+      <div class="lbl" style="color:var(--mut)"><span>CLIPS COPIADOS</span><span class="r" id="nMini"></span></div>
+      <div class="mgrid" id="mgrid"></div>
+    </div>
     <div class="card act">
       <div class="lbl" style="color:var(--mut)"><span>ACTIVIDAD</span><span class="r" id="nErr"></span></div>
       <div class="lst mono" id="act"></div>
@@ -457,14 +519,46 @@ function datos(r){return DISCOS.find(d=>norm(d.ruta)===r)||INFO[r]||{nombre:nomb
 
 // ---------- pintar
 function tarjeta(lado,d,est,estCls,pct,inf,quitable,extra){
-  const ic=lado==='O'?'<path d="M6 3h9l4 4v14H6z"/><path d="M9 3v4M12 3v4M15 3v4"/>':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18"/>';
-  return `<div class="disco ${lado==='O'?'o':''}"><div class="fila">
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--tx)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>
+  const src=lado==='O'?iconoOrigen(norm(d.ruta||'')):iconoDisco(d.ruta||''),act=est&&/%|copiando|respald/i.test(est)&&!/✓/.test(est);
+  return `<div class="disco ${lado==='O'?'o':''} ${act?'act':''}"><div class="fila">
+  <img class="dev" src="${esc(src)}" alt="" onerror="this.onerror=null;this.src='/img/${lado==='O'?'card_cam':'ext_ok'}.png'">
   <div style="flex:1;min-width:0"><div class="nom">${esc(d.nombre)}</div><div class="inf mono">${esc(inf)}</div>${extra||''}</div>
   ${est?`<span class="est ${estCls||''}">${esc(est)}</span>`:''}
   ${quitable?`<button class="x" title="Quitar" aria-label="Quitar ${esc(d.nombre)}" onclick='quitar("${lado}",${JSON.stringify(d.ruta)})'>✕</button>`:''}
   </div>${pct===null?'':`<div class="bar"><div style="width:${pct}%"></div></div>`}</div>`}
 
+function iconoMarca(marca,modelo,tipo){const m=`${marca||''} ${modelo||''}`;
+  if(tipo==='audio'||/sound devices|zoom|zaxcom|tascam|deity|aaton/i.test(m))return'/img/card_audio.png';
+  if(/arri/i.test(m))return/mini/i.test(m)?'/img/card_mini.png':'/img/card_35.png';
+  if(/\bred\b/i.test(m))return'/img/card_red.png';if(/sony/i.test(m))return'/img/card_sony.png';return'/img/card_cam.png'}
+function iconoOrigen(r){const d=DET[r];return d?iconoMarca(d.marca,d.modelo,d.tipo):'/img/card_cam.png'}
+function iconoDisco(r){const raiz=discoDe(r).raiz||r;return `/icono?r=${encodeURIComponent(raiz)}`}
+function pintarMinis(){
+  const l=(E.miniaturas||[]).slice().reverse();
+  $('nMini').textContent=l.length?`${l.length} ${l.length===1?'clip':'clips'}`:'';
+  $('mgrid').innerHTML=l.slice(0,60).map(x=>x.url?`<div class="th"><img src="${esc(x.url)}" alt="${esc(x.clip)}"><b>✓</b><span class="mono">${esc(x.clip)}</span></div>`
+    :`<div class="th sin"><span class="mono">${x.lista?esc(x.clip):'Generando…'}</span></div>`).join('')
+    ||'<div style="color:var(--mut);font-size:13px;grid-column:1/-1">Aquí aparece un frame de cada clip apenas se copia y verifica.</div>';
+}
+function pintarGuia(){
+  let a='',d='';const run=activo(),fin=E.estado==='terminado',ds=E.destinos||[];
+  if(VISTA==='inicio'){a='Elige un proyecto para seguir copiando,';d='o crea uno nuevo para un rodaje que empieza.'}
+  else if(VISTA==='nuevo'){a='Nuevo proyecto en 3 pasos:';d='nombre y días, apartados y cámaras, y a qué discos va. Al crearlo, Clonex arma las carpetas.'}
+  else if(VISTA==='alertas'){a='Revisión de clips:';d='por ahora con datos de ejemplo; la revisión real de cada clip llega en la Fase 2.'}
+  else if(VISTA==='reporte'){a='Reporte del proyecto.';d='Elige un día y una tarjeta. El PDF también queda en la carpeta REPORTES de cada disco.'}
+  else if(E.estado==='pausado'){a='En pausa.';d=E.pausa||''}
+  else if(E.estado==='reporte'){a='Ahora: generando el reporte PDF.';d='Ya casi termina.'}
+  else if(run){const o=(E.origenes||[]).find(x=>x.estado==='copiando');
+    if(E.etapas&&E.etapa===2){a=`Ahora: respaldando la Copia 1 en ${ds.slice(1).map(x=>x.nombre).join(' y ')}.`;d='Cada archivo se vuelve a verificar.'}
+    else{a=`Ahora: copiando ${o?o.nombre:'las tarjetas'} a ${E.etapas?(ds[0]||{}).nombre:ds.map(x=>x.nombre).join(' y ')}.`;d=E.etapas?'Después, si todo sale bien, los respaldos empiezan solos.':'Cada archivo se verifica al copiarse.'}}
+  else if(fin){a=(E.errores||[]).length?'Terminó con errores.':'Listo.';d=E.mensaje||''}
+  else if(E.estado==='error'){a='Algo falló.';d=E.mensaje||''}
+  else if(!O.length){a='Conecta una tarjeta y agrégala a la izquierda.';d=modoP()?'Clonex reconoce la cámara y la manda a su carpeta.':'Después elige a qué discos va.'}
+  else if(modoP()&&O.some(r=>DET[r]&&!DET[r].ruta_rel)){a='Falta un dato:';d='elige a qué apartado va la tarjeta marcada en amarillo.'}
+  else if(!D.length){a='Elige a qué discos va la copia,';d='a la derecha.'}
+  else{a='Todo listo.';d='Toca “Iniciar copia”.'}
+  $('guiaT').innerHTML=`<b>${esc(a)}</b> <span class="d">${esc(d)}</span>`;
+}
 function pintar(){
   const run=activo(), fin=E.estado==='terminado', vista=run||fin||E.estado==='cancelado'||(E.estado==='error'&&E.origenes&&E.origenes.length);
   document.body.classList.toggle('done',fin&&!(E.errores||[]).length);
@@ -552,6 +646,7 @@ function pintar(){
   $('bPdf').classList.toggle('oculto',!(fin&&E.pdfs&&E.pdfs.length));
   $('pill').classList.toggle('oculto',!['copia','alertas'].includes(VISTA)&&!run);
   pintarEtapas(run,fin);
+  pintarMinis();pintarGuia();
 }
 function pintarEtapas(run,fin){
   const err=(E.errores||[]).length,pdf=$('optP').checked,vivo=run||fin||E.estado==='cancelado'||E.estado==='error';
@@ -639,18 +734,16 @@ function ir(v){
   VISTA=v;
   ['inicio','nuevo','copia','alertas','reporte'].forEach(x=>$('v'+x[0].toUpperCase()+x.slice(1)).classList.toggle('oculto',x!==v));
   const enCopia=['copia','alertas','reporte'].includes(v);
-  $('marca').classList.toggle('oculto',v!=='inicio');
-  $('atras').classList.toggle('oculto',v==='inicio');
+  $('atras').classList.add('oculto');
+  document.querySelectorAll('#tabs button').forEach(b=>{const on=b.dataset.v===(v==='nuevo'?'inicio':v);b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   $('atras').textContent=v==='alertas'||v==='reporte'?'← Copia':'← Proyectos';
   $('atras').onclick=()=>ir(v==='alertas'||v==='reporte'?'copia':'inicio');
-  $('vl').classList.toggle('oculto',!enCopia);
-  $('titulo').classList.toggle('oculto',v==='inicio');
+  $('titulo').classList.toggle('oculto',v==='inicio'||(!PROY&&v!=='nuevo'));
   const nom=PROY?PROY.nombre:'Copia en curso';
   $('titulo').textContent=v==='nuevo'?'Nuevo proyecto':v==='reporte'?'Reporte · '+nom:nom;
   $('diaSel').classList.toggle('oculto',v!=='copia'||!PROY);
   $('diaTxt').classList.toggle('oculto',v!=='alertas'||!PROY);
-  $('lnkAl').classList.toggle('oculto',v!=='copia');
-  $('lnkRep').classList.toggle('oculto',v!=='copia');
+  $('lnkAl').classList.add('oculto');$('lnkRep').classList.add('oculto');
   $('repBtns').classList.toggle('oculto',v!=='reporte');
   if(PROY)pintarDiaSel();
   if(v==='inicio'){pintarInicio();cargarStats()}
@@ -683,11 +776,15 @@ function pintarInicio(){
     const cur=p.estado!=='completo';
     const chip=p.estado==='curso'?`● Día ${p.dia} de ${p.dias} en curso`:p.estado==='nuevo'?`● Nuevo · ${p.dias} ${p.dias>1?'días':'día'}`:`✓ Completo · ${p.dias} días`;
     const al=p.alertas===undefined?'':`<span><b class="${p.alertas?'w':'g'}">${p.alertas}</b> ${p.alertas===1?(p.aceptadas?'alerta aceptada':'alerta'):(p.aceptadas?'alertas aceptadas':'alertas')}</span>`;
-    return `<div class="proy-w"><button class="proy ${cur?'cur':''}" onclick="abrir(${i})">
-      <div class="pc-f"><div class="pc-n">${esc(p.nombre)}</div><span class="chip ${cur?'':'ok'}">${chip}</span></div>
+    const port=(st&&st.portadas)||[],ic=iconoMarca((p.apartados||[])[0]||'');
+    const ph=[0,1,2].map(k=>port[k]?`<img src="${esc(port[k])}" alt="">`:`<div class="vac">${k===0?`<img src="${ic}" alt="">`:''}</div>`).join('');
+    return `<div class="proy-w"><div class="proy card ${cur?'cur':''}">
+      <div class="portadas">${ph}</div>
+      <div class="pc-info"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="pc-n">${esc(p.nombre)}</span><span class="chip ${cur?'':'ok'}">${chip}</span></div>
       ${p.apartados.length?`<div class="tags">${p.apartados.map(a=>`<span>${esc(a)}</span>`).join('')}</div>`:''}
-      <div class="pc-s"><span><b>${p.tarjetas}</b> ${p.tarjetas===1?'tarjeta':'tarjetas'}</span><span><b>${esc(p.tam)}</b> copiados</span><span><b>${miles(p.clips)}</b> clips</span>${al}<span class="fe">${esc(p.fecha)}</span></div>
-    </button><button class="proy-del" aria-label="Eliminar ${esc(p.nombre)}" onclick="borrar(${i})">Eliminar</button></div>`}).join('')||'<div class="vacioP">No hay proyectos. Crea uno con “+ Nuevo proyecto”.</div>';
+      <div class="pc-s"><span><b>${p.tarjetas}</b> ${p.tarjetas===1?'tarjeta':'tarjetas'}</span><span><b>${esc(p.tam)}</b> copiados</span><span><b>${miles(p.clips)}</b> clips</span>${al}<span class="fe">${esc(p.fecha)}</span></div></div>
+      <div class="pc-btns"><button class="bpri" type="button" onclick="abrir(${i})">${cur?'Seguir copiando':'Abrir'}</button><button class="bsec" type="button" onclick="verReporte(${i})">Ver reporte</button><button class="lnkdel" type="button" onclick="borrar(${i})">Eliminar</button></div>
+    </div></div>`}).join('')||'<div class="vacioP">No hay proyectos. Crea uno con “+ Nuevo proyecto”.</div>';
   pintarDiscosInicio();
 }
 function guardarP(){api('/config',{proyectos:PROYECTOS}).catch(()=>{})}
@@ -696,9 +793,11 @@ function borrar(i){const p=PROYECTOS[i];
   if(!confirm(`¿Eliminar el proyecto ${p.nombre} de la lista?\n\nEl material ya copiado en los discos no se toca.`))return;
   PROYECTOS.splice(i,1);if(PROY===p)PROY=null;guardarP();pintarInicio();aviso(`${p.nombre} eliminado`)}
 function pintarDiscosInicio(){
-  $('iniDiscos').innerHTML=DISCOS.length?DISCOS.map(d=>`<div class="dfila"><span>${esc(d.nombre)}</span><span style="color:var(--mut)">${fmt(d.libre)} libres</span></div>`).join('')
+  $('iniDiscos').innerHTML=DISCOS.length?DISCOS.map(d=>`<div class="devrow"><img src="${esc(iconoDisco(d.ruta))}" alt="" onerror="this.onerror=null;this.src='/img/ext_ok.png'"><div style="flex:1;min-width:0"><div class="n">${esc(d.nombre)}</div><div class="d">${fmt(d.libre)} libres de ${fmt(d.total)}</div></div></div>`).join('')
     :'<div style="font-size:13px;color:var(--mut)">No hay discos externos conectados</div>'}
-function abrir(i){if(!activo()&&PROY!==PROYECTOS[i]){O=[];DET={};FORZ={}}PROY=PROYECTOS[i];const st=STATS[PROY.nombre];DIA=st?Math.min(st.dia,PROY.dias)-1:PROY.dia?PROY.dia-1:0;discosProyecto();ir('copia');if(modoP())redetectar()}
+function verReporte(i){if(!activo()&&PROY!==PROYECTOS[i]){O=[];DET={};FORZ={}}PROY=PROYECTOS[i];ir('reporte')}
+function limpiarFin(){if(['terminado','cancelado','error'].includes(E.estado)){api('/reiniciar',{}).catch(()=>{});E={estado:'listo'}}}
+function abrir(i){if(!activo()&&PROY!==PROYECTOS[i]){O=[];DET={};FORZ={};limpiarFin()}PROY=PROYECTOS[i];const st=STATS[PROY.nombre];DIA=st?Math.min(st.dia,PROY.dias)-1:PROY.dia?PROY.dia-1:0;discosProyecto();ir('copia');if(modoP())redetectar()}
 
 // ---------- 2 · Nuevo proyecto
 const CAMARAS=['ARRI Alexa Mini LF','ARRI Alexa Mini','ARRI Alexa 35','RED V-Raptor','RED Komodo','Sony FX6','Sony FX3','Sony Venice 2','Canon C70','Blackmagic URSA','Sound Devices MixPre-10','Sound Devices 833','Zoom F8n'];
@@ -819,7 +918,7 @@ async function crear(){
   PROY={nombre:NP.nombre,estado:'nuevo',dia:1,dias:NP.fechas.length,fechas:[...NP.fechas],orden:NP.orden,fmt:NP.fmt,rutas:dsk,
     apartadosDef:JSON.parse(JSON.stringify(NP.apartados)),extras:JSON.parse(JSON.stringify(NP.extras)),apartados:NP.apartados.map(a=>a.camaras.length?`${a.nombre} · ${a.camaras.join(', ')}`:a.nombre),
     discos:dsk.map(nomD),tarjetas:0,tam:'0 GB',clips:0,alertas:0,fecha:'Creado '+new Date().toLocaleDateString('es')};
-  PROYECTOS.unshift(PROY);guardarP();DIA=0;if(!activo()){O=[];DET={};FORZ={}}discosProyecto();ir('copia');aviso(msg);
+  PROYECTOS.unshift(PROY);guardarP();DIA=0;if(!activo()){O=[];DET={};FORZ={};limpiarFin()}discosProyecto();ir('copia');aviso(msg);
 }
 
 // ---------- 4 · Alertas (ejemplo)
@@ -847,7 +946,25 @@ function aceptarAl(i){ALERTAS[i].aceptada=true;pintarAlertas()}
 const GR=['#3b4a63','#5a4a3a','#3a4a3a','#4a3a5a','#2f4a55'];
 const REP={TVC:{DIA_01:{A012:5,A013:4,A011:3},DIA_02:{A014:5}},DIGITAL:{DIA_01:{TARJETA_01:4,TARJETA_02:3},DIA_02:{TARJETA_01:4,TARJETA_02:3,TARJETA_03:5}},AUDIO:{DIA_01:{TARJETA_01:3},DIA_02:{TARJETA_01:3,TARJETA_02:3}}};
 let RSEL=['TVC','DIA_02','A014'];
-function pintarReporte(){
+let REG=null,RSELR=0;
+const durTxt=s=>{s=Math.round(s||0);return s?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'—'};
+async function pintarReporte(){
+  REG=null;if(PROY){try{REG=await api('/registro?nombre='+encodeURIComponent(PROY.nombre))}catch(_){REG=null}}
+  if(!REG||!REG.copias||!REG.copias.length){pintarReporteEjemplo();return}
+  const cs=REG.copias.slice().sort((a,b)=>(a.dia-b.dia)||String(a.ruta_rel).localeCompare(b.ruta_rel));if(RSELR>=cs.length)RSELR=0;
+  const grupos={};cs.forEach((c,k)=>(grupos[c.apartado||'—']=grupos[c.apartado||'—']||[]).push([c,k]));
+  $('rside').innerHTML=Object.entries(grupos).map(([ap,l])=>`<div class="g">${esc(ap)}</div>`+l.map(([c,k])=>`<button class="${k===RSELR?'on':''}" onclick="RSELR=${k};pintarReporte()"><img src="${iconoMarca(c.marca,c.modelo,c.apartado&&/audio/i.test(c.apartado)?'audio':'')}" alt="">${esc(((PROY.fmt||'DIA_')+String((c.dia||0)+1).padStart(2,'0'))+' · '+(c.carpeta||c.origen))}</button>`).join('')).join('');
+  const T=(k,v,c)=>`<div class="tile"><div class="k">${k}</div><div class="v" style="${c?'color:var(--'+c+')':''}">${v}</div></div>`,err=cs.reduce((a,c)=>a+(c.errores||0),0);
+  $('rTiles').innerHTML=T('TARJETAS',cs.length)+T('CLIPS',miles(cs.reduce((a,c)=>a+(c.clips||0),0)))+T('PESO TOTAL',fmt(cs.reduce((a,c)=>a+(c.bytes||0),0)))
+    +T('COPIAS',`${Math.max(...cs.map(c=>(c.destinos||[]).length))} · ${err?'con errores':'verificadas'}`,err?'err':'ok')+T('FORMATEAR',`${cs.filter(c=>c.formatear).length} de ${cs.length} listas`,'ok');
+  const c=cs[RSELR],m=c.clips_meta||{},mins=c.miniaturas||{};
+  const rels=Object.keys(m).sort();
+  const filas=rels.map(r=>{const x=m[r]||{},au=x.tipo==='audio',th=mins[r]?`<img src="/miniatura/${esc(mins[r])}" alt="" onerror="this.style.visibility='hidden'">`:(au?`<img src="/img/card_audio.png" alt="" style="object-fit:contain;background:none">`:'');
+    return `<tr><td>${th}</td><td class="mono">${esc(r.split('/').pop())}</td><td class="mono">${esc(x.tc||'—')}</td><td>${durTxt(x.dur)}</td><td>${esc(au?(x.formato||'—'):[x.formato,x.fps&&x.fps+' fps'].filter(Boolean).join(' · ')||'—')}</td><td>${esc(au?(x.canales?x.canales+' can.':'—'):(x.iso||'—'))}</td><td>${esc(au?([x.escena,x.toma].filter(Boolean).join(' / ')||'—'):(x.wb||'—'))}</td><td>${esc(au?'':(x.shutter||'—'))}</td><td class="e"><b style="color:var(--ok)">✓ OK</b></td></tr>`}).join('');
+  $('rTablas').innerHTML=`<div class="tabla"><h3><img src="${iconoMarca(c.marca,c.modelo)}" alt="" style="width:34px;height:34px;object-fit:contain">${esc(c.carpeta||c.origen)}<small>${esc([c.marca,c.modelo].filter(Boolean).join(' '))} · ${c.archivos} archivos · ${fmt(c.bytes)} · ${esc(String(c.algoritmo||'md5').toUpperCase())} · ${c.formatear?'lista para formatear':'falta un respaldo'}</small></h3>
+    <table><thead><tr><th>FRAME</th><th>CLIP</th><th>TC INICIO</th><th>DUR.</th><th>FORMATO</th><th>EI / CAN.</th><th>WB / ESC.</th><th>SHUT.</th><th class="e">ESTADO</th></tr></thead><tbody>${filas||'<tr><td colspan="9" style="color:var(--mut)">Esta tarjeta no tiene clips de video ni audio.</td></tr>'}</tbody></table></div>`;
+}
+function pintarReporteEjemplo(){
   const nav=Object.entries(REP).map(([ap,ds])=>`<div class="g">${ap}</div>`+Object.entries(ds).map(([d,ts])=>{const k=Object.keys(ts);
     return k.map(t=>{const on=RSEL.join()===[ap,d,t].join();return `<button class="${on?'on':''}" onclick='RSEL=${JSON.stringify([ap,d,t])};pintarReporte()'>${d} · ${t}</button>`}).join('')}).join('')).join('');
   $('rside').innerHTML=`<button onclick="pronto(3)">Resumen</button>${nav}<div class="sep2" style="margin:12px 0"></div><button onclick="ir('alertas')">Alertas para cámara · <span style="color:var(--warn)">${ALERTAS.filter(a=>!a.aceptada).length}</span></button>`;
