@@ -10,7 +10,7 @@ NOMBRE = "Clonex"
 IDENTIFICADOR = "com.pandapost.clonex"
 # Nombre del ejecutable y del archivo de registro (sin espacios)
 EJECUTABLE = "Clonex"
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 EMPRESA = "Panda Post"
 # Nombre de la carpeta de datos (sin espacios).
 CARPETA_DATOS = "Clonex"
