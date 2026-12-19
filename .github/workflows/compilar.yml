@@ -168,12 +168,14 @@ jobs:
 
   publicar:
     name: Publicar versión
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Publica al etiquetar (v*) o al subir a main un commit que diga [publicar]
+    if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[publicar]')
     needs: [mac, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: instaladores
@@ -181,8 +183,13 @@ jobs:
       - name: Crear la versión en GitHub
         env:
           GH_TOKEN: ${{ github.token }}
-          ETIQUETA: ${{ github.ref_name }}
         run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then ETIQUETA="${GITHUB_REF_NAME}"
+          else
+            V=$(python3 -c "import sys;sys.path.insert(0,'app');import app_info;print(app_info.VERSION)")
+            ETIQUETA="v${V}-beta"
+            gh release view "$ETIQUETA" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && ETIQUETA="${ETIQUETA}.${GITHUB_RUN_NUMBER}"
+          fi
           ls -la instaladores
           BETA=""
           case "$ETIQUETA" in *beta*|*rc*) BETA="--prerelease";; esac
@@ -197,4 +204,4 @@ jobs:
           NOTAS
           sed -i 's/^          //' notas.md
           gh release create "$ETIQUETA" instaladores/* --repo "$GITHUB_REPOSITORY" \
-            --title "Clonex ${ETIQUETA#v}" --notes-file notas.md $BETA
+            --target "$GITHUB_SHA" --title "Clonex ${ETIQUETA#v}" --notes-file notas.md $BETA
